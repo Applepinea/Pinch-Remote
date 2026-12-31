@@ -1,0 +1,58 @@
+name: PinchRemote
+options:
+  bundleIdPrefix: app.pinchremote
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  PinchRemote:
+    type: application
+    platform: iOS
+    sources: [Phone]
+    dependencies:
+      - target: PinchRemoteWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: build/Phone-Info.plist
+      properties:
+        CFBundleDisplayName: Pinch Remote
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  PinchRemoteWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+    info:
+      path: build/Watch-Info.plist
+      properties:
+        CFBundleDisplayName: Pinch Remote
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: app.pinchremote
+        # Extended runtime session type: frontmost, up to one hour.
+        WKBackgroundModes: [mindfulness]
+        UIBackgroundModes: [bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Connects directly to your PC to control it.
+        NSMotionUsageDescription: Reads wrist motion to detect pinches and steer the pointer.
+schemes:
+  PinchRemote:
+    build:
+      targets:
+        PinchRemote: all
+        PinchRemoteWatch: all

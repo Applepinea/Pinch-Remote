@@ -1,0 +1,10 @@
+bin/
+obj/
+captures/
+build/
+*.xcodeproj/
+*.ipa
+*.p12
+*.mobileprovision
+.DS_Store
+.vs/
