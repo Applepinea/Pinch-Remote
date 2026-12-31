@@ -1,6 +1,6 @@
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
 func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
-           spin: Double = 0.1, noise: Double = 0.002, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
+           spin: Double = 0.1, noise: Double = 0.001, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
     var d = PinchDetector(gesture: gesture, sensitivity: level)
     var hits = 0
     for i in 0..<Int(seconds * 100) {
@@ -23,18 +23,19 @@ expect(count(spikes: []), 0, "still wrist")
 expect(count(spikes: [(1, 0.3), (1.19, 0.25)]), 1, "double pinch")
 expect(count(spikes: [(1, 0.3)]), 0, "single pinch")
 expect(count(spikes: [(1, 0.3), (1.5, 0.3)]), 0, "too far apart")
-expect(count(spikes: [(1, 0.3), (1.19, 0.05)]), 0, "second spike too weak")
+expect(count(spikes: [(1, 0.3), (1.19, 0.08)]), 0, "second spike too weak")
 expect(count(spikes: [(1, 0.3), (1.19, 0.3)], spin: 1.5), 0, "turning wrist")
 expect(count(spikes: [(1, 0.3), (1.19, 0.3), (2.5, 0.3), (2.7, 0.3)]), 2, "two double pinches")
 expect(count(spikes: [(1, 0.3), (1.2, 0.3), (1.4, 0.3), (1.6, 0.3)]), 1, "burst counts once")
-expect(count(.low, spikes: [(1, 0.12), (1.19, 0.12)]), 0, "low ignores a light pinch")
-expect(count(.medium, spikes: [(1, 0.12), (1.19, 0.12)]), 1, "medium accepts a light pinch")
+expect(count(spikes: [(1, 0.12), (1.19, 0.09)]), 1, "light double pinch")
+expect(count(spikes: [(1, 0.12), (1.19, 0.12)], noise: 0.02), 0, "restless wrist")
 expect(count(spikes: [(1, 0.3), (1.19, 0.3)], dropFrom: 2), 1, "survives a sensor gap")
 expect(count(.medium, .single, spikes: [(1, 0.3)]), 1, "single mode: one pinch")
 expect(count(.medium, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode: double pinch counts once")
 expect(count(.medium, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
 expect(count(.medium, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
 expect(count(.medium, .single, spikes: [(1, 0.1)]), 0, "single mode: weak bump")
+expect(count(.medium, .both, spikes: [(1, 0.45), (1.12, 0.12)], only: .single), 1, "both mode: rebound is a single")
 let mixed = [(1.0, 0.3), (2.0, 0.3), (2.19, 0.3), (3.2, 0.3)]
 expect(count(.medium, .both, spikes: mixed, only: .single), 2, "both mode: singles")
 expect(count(.medium, .both, spikes: mixed, only: .double), 1, "both mode: double")

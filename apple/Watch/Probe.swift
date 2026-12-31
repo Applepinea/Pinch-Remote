@@ -29,7 +29,7 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var taps = 0
     @Published var singles = 0
     @Published var doubles = 0
-    @AppStorage("gesture") var gesture = PinchDetector.Gesture.double
+    @AppStorage("gesture") var gesture = PinchDetector.Gesture.both
     @AppStorage("sensitivity") var sensitivity = PinchDetector.Sensitivity.medium
     @Published var sessionText = "未保活"
 

@@ -1,9 +1,11 @@
-/// Recognises a single or double pinch (thumb and index finger) from 100 Hz wrist motion.
+import Foundation
+
+/// Recognises single and double pinches (thumb and index finger) from 100 Hz wrist motion.
 ///
 /// Each pinch is a short spike in the second difference of acceleration. A double pinch is
-/// two spikes 120-260 ms apart, similar in size, with a steady wrist before and between them.
-/// A single pinch is one spike after a steady wrist: quicker, but easier to trigger by accident.
-/// Pure logic with no Apple frameworks, so it can be tested on its own.
+/// two spikes 90-250 ms apart, scored by how much they stand out from a steady wrist.
+/// A single pinch is one strong spike after a steady wrist.
+/// No Apple-only frameworks, so it can be tested on its own.
 struct PinchDetector {
     enum Pinch: String { case single, double }
 
@@ -14,40 +16,32 @@ struct PinchDetector {
     enum Sensitivity: String, CaseIterable {
         case low, medium, high
 
-        fileprivate var limits: Limits {
+        fileprivate var doubleScore: Double {
             switch self {
-            case .low: Limits(spike: 0.14, quiet: 0.45, before: .infinity)
-            case .medium: Limits(spike: 0.10, quiet: 0.15, before: 1)
-            case .high: Limits(spike: 0.10, quiet: 0.45, before: .infinity)
+            case .low: 1.75
+            case .medium: 1.25
+            case .high: 0.75
             }
         }
 
-        fileprivate var singleLimits: Limits {
+        /// Smallest single spike and largest preceding median motion, both in g.
+        fileprivate var single: (spike: Double, quiet: Double) {
             switch self {
-            case .low: Limits(spike: 0.15, quiet: 0.05, before: 0.3, spin: 0.6)
-            case .medium: Limits(spike: 0.15, quiet: 0.05, before: 0.5)
-            case .high: Limits(spike: 0.18, quiet: 0.3, before: 1)
+            case .low: (0.28, 0.015)
+            case .medium: (0.28, 0.02)
+            case .high: (0.25, 0.03)
             }
         }
-    }
-
-    fileprivate struct Limits {
-        /// Smallest accepted spike, in g.
-        let spike: Double
-        /// Median and peak motion before the pair, relative to the weaker spike.
-        let quiet: Double
-        let before: Double
-        /// Fastest accepted rotation in rad/s; a turning wrist is not a pinch.
-        var spin = 0.85
     }
 
     private struct Point { var time = 0.0, jolt = 0.0, spin = 0.0 }
 
-    static let minGap = 0.120, maxGap = 0.260
-    private static let floor = 0.08
-    private static let maxBetween = 0.6
-    private static let maxRatio = 2.5
-    private static let refractory = 0.7
+    private static let floor = 0.06
+    private static let gap = 0.09...0.25
+    private static let rebound = 0.36       // a weaker second spike is the hand settling
+    private static let singleBefore = 0.8
+    private static let singleSpin = 1.1     // rad/s
+    private static let refractory = 0.6
     private static let history = 25         // samples needed before the first spike
     private static let lookahead = 32       // samples needed after it, at 100 Hz
 
@@ -57,7 +51,7 @@ struct PinchDetector {
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
 
-    init(gesture: Gesture = .double, sensitivity: Sensitivity = .medium) {
+    init(gesture: Gesture = .both, sensitivity: Sensitivity = .medium) {
         self.gesture = gesture
         self.sensitivity = sensitivity
     }
@@ -78,31 +72,14 @@ struct PinchDetector {
         points.append(p)
         if points.count > Self.history + Self.lookahead + 1 { points.removeFirst() }
         guard points.count == Self.history + Self.lookahead + 1 else { return nil }
-        // A single pinch needs only enough later samples to confirm the peak.
         switch gesture {
+        // A lone single needs only enough later samples to confirm the peak.
         case .single: return checkSingle(points.count - 7) ? .single : nil
         case .double: return checkDouble(Self.history) ? .double : nil
         case .both:
             if checkDouble(Self.history) { return .double }
             return checkSingle(Self.history) ? .single : nil
         }
-    }
-
-    private mutating func checkSingle(_ a: Int) -> Bool {
-        let spike = points[a]
-        let limits = sensitivity.singleLimits
-        guard spike.time >= readyAt, isSpike(a), spike.jolt >= limits.spike,
-              isSteady(before: a, through: a + 5, size: spike.jolt, limits)
-        else { return false }
-        readyAt = spike.time + Self.refractory
-        return true
-    }
-
-    private func isSteady(before a: Int, through end: Int, size: Double, _ limits: Limits) -> Bool {
-        let quiet = points[(a - 18)..<(a - 3)].map(\.jolt).sorted()
-        return quiet[quiet.count / 2] <= limits.quiet * size
-            && points[(a - 25)..<(a - 3)].allSatisfy { $0.jolt <= limits.before * size }
-            && points[(a - 18)...end].allSatisfy { $0.spin <= limits.spin }
     }
 
     private func isSpike(_ i: Int) -> Bool {
@@ -113,26 +90,52 @@ struct PinchDetector {
         return true
     }
 
+    private func median(_ range: Range<Int>) -> Double {
+        let v = points[range].map(\.jolt).sorted()
+        return v[v.count / 2]
+    }
+
+    private func peak(_ range: Range<Int>, _ key: KeyPath<Point, Double>) -> Double {
+        points[range].map { $0[keyPath: key] }.max() ?? 0
+    }
+
+    private mutating func checkSingle(_ a: Int) -> Bool {
+        let spike = points[a]
+        guard spike.time >= readyAt, isSpike(a), spike.jolt >= sensitivity.single.spike,
+              median((a - 18)..<(a - 3)) <= sensitivity.single.quiet,
+              peak((a - 25)..<(a - 3), \.jolt) <= Self.singleBefore * spike.jolt,
+              peak((a - 18)..<(a + 6), \.spin) <= Self.singleSpin
+        else { return false }
+        readyAt = spike.time + Self.refractory
+        return true
+    }
+
     private mutating func checkDouble(_ a: Int) -> Bool {
         let first = points[a]
         guard first.time >= readyAt, isSpike(a) else { return false }
-
-        var b: Int?
-        for j in (a + 1)..<(points.count - 5) {
-            let gap = points[j].time - first.time
-            guard gap >= Self.minGap, gap <= Self.maxGap, isSpike(j) else { continue }
-            if b == nil || points[j].jolt > points[b!].jolt { b = j }
+        var best: (score: Double, time: Double)?
+        for b in (a + 8)..<(points.count - 5) {
+            let gap = points[b].time - first.time
+            guard Self.gap.contains(gap), isSpike(b),
+                  points[b].jolt >= Self.rebound * first.jolt else { continue }
+            let s = score(a, b, gap)
+            if best == nil || s > best!.score { best = (s, points[b].time) }
         }
-        guard let b else { return false }
-
-        let limits = sensitivity.limits
-        let weak = min(first.jolt, points[b].jolt), strong = max(first.jolt, points[b].jolt)
-        let between = points[(a + 4)..<max(a + 5, b - 3)].map(\.jolt).sorted()
-        guard weak >= limits.spike, strong <= Self.maxRatio * weak,
-              between[between.count / 2] <= Self.maxBetween * weak,
-              isSteady(before: a, through: b, size: weak, limits)
-        else { return false }
-        readyAt = points[b].time + Self.refractory
+        guard let best, best.score >= sensitivity.doubleScore else { return false }
+        readyAt = best.time + Self.refractory
         return true
+    }
+
+    /// Logistic score fitted on recorded pinches and on ordinary motion while lying down.
+    private func score(_ a: Int, _ b: Int, _ gap: Double) -> Double {
+        let weak = min(points[a].jolt, points[b].jolt), strong = max(points[a].jolt, points[b].jolt)
+        return -1.445
+            + 1.620 * log(weak)
+            + 0.718 * log(strong / weak)
+            - 1.602 * log(median((a - 18)..<(a - 3)) + 0.003)
+            - 0.386 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
+            + 0.647 * log(median((a + 4)..<max(a + 5, b - 3)) + 0.005)
+            - 1.003 * log(peak((a - 18)..<(b + 1), \.spin) + 0.05)
+            - 0.879 * abs(gap - 0.18) * 10
     }
 }

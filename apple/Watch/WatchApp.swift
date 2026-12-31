@@ -73,7 +73,7 @@ struct ProbeView: View {
                 Text("点屏幕 \(probe.taps)").frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            Text(step.hint).font(.caption2).multilineTextAlignment(.center)
+            Text("识别：\(probe.gesture.label) · \(probe.sensitivity.label)").font(.caption2)
             Text("\(probe.sessionText) · \(probe.connected ? "已连接" : "未连接")")
                 .font(.caption2).foregroundStyle(.secondary)
             Button("停止", role: .destructive) { probe.stop() }.controlSize(.mini)
