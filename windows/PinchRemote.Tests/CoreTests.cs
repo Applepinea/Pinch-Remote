@@ -1,0 +1,297 @@
+using System.Security.Cryptography;
+using System.Text;
+using PinchRemote.Core;
+using Xunit;
+
+namespace PinchRemote.Tests;
+
+sealed class Keys : IInputSink
+{
+    public readonly HashSet<ushort> Down = [];
+    public readonly List<string> Log = [];
+    public void Set(ushort key, bool down)
+    {
+        Assert.True(down ? Down.Add(key) : Down.Remove(key), $"{key} {down} repeated");
+        Log.Add($"{key:X}{(down ? "+" : "-")}");
+    }
+}
+
+sealed class Store : IDeviceStore
+{
+    readonly List<PairedDevice> all = [];
+    public IReadOnlyList<PairedDevice> All => all;
+    public void Save(PairedDevice d) { Remove(d.Id); all.Add(d); }
+    public void Remove(string id) => all.RemoveAll(x => x.Id == id);
+}
+
+/// Speaks the watch's side of the protocol.
+sealed class Watch(LinkServer server, string central = "w")
+{
+    readonly ECDiffieHellman ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+    public byte[] Id = RandomNumberGenerator.GetBytes(8), Key = [], Session = [];
+    public string Code = "";
+    uint seq;
+
+    public bool Exchange()
+    {
+        var q = ecdh.ExportParameters(false).Q;
+        var mine = Protocol.Join(q.X!, q.Y!);
+        server.WritePair(central, [1, .. mine]);
+        var r = server.ReadPair(central);
+        if (r[0] != 1) return false;
+        var pc = r[1..65];
+        var n = RandomNumberGenerator.GetBytes(16);
+        server.WritePair(central, [2, .. n]);
+        var r2 = server.ReadPair(central);
+        if (r2[0] != 2) return false;
+        Assert.Equal(r[65..], Protocol.Commitment(pc, mine, r2[1..]));
+        using var other = ECDiffieHellman.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new() { X = pc[..32], Y = pc[32..] } });
+        Key = Protocol.PairKey(ecdh.DeriveRawSecretAgreement(other.PublicKey), n, r2[1..]);
+        Code = Protocol.Code(mine, pc, n, r2[1..]);
+        return true;
+    }
+
+    public void Confirm()
+    {
+        var name = Encoding.UTF8.GetBytes("Watch");
+        server.WritePair(central, [3, .. Protocol.Proof(Key, "watch", Id, name), .. Id, .. name]);
+    }
+
+    public byte[] Hello()
+    {
+        var pcNonce = server.ReadLink(central)[1..];
+        var n = RandomNumberGenerator.GetBytes(16);
+        byte[] hello = [1, .. Id, .. n, .. Protocol.Proof(Key, "hello", pcNonce, n, Id)];
+        server.WriteLink(central, hello);
+        Session = Protocol.SessionKey(Key, pcNonce, n);
+        seq = 0;
+        return hello;
+    }
+
+    public LinkState State => (LinkState)server.ReadLink(central)[0];
+    public byte[] Frame(FrameType t, params ushort[] keys) => Protocol.Seal(Session, t, ++seq, Protocol.Keys(keys));
+    public void Send(FrameType t, params ushort[] keys) => server.WriteCommand(central, Frame(t, keys));
+}
+
+public class CoreTests
+{
+    long now = 1000;
+    readonly Keys keys = new();
+    readonly Store store = new();
+    readonly InputEngine engine;
+    readonly LinkServer server;
+
+    public CoreTests()
+    {
+        engine = new(keys, () => now);
+        server = new(engine, store, () => now);
+    }
+
+    void Wait(int ms) { for (var end = now + ms; now < end;) { now += 20; engine.Tick(); } }
+
+    Watch Paired(string central = "w")
+    {
+        var w = new Watch(server, central);
+        server.OpenPairing();
+        Assert.True(w.Exchange());
+        w.Confirm();
+        server.ConfirmPairing();
+        Assert.Equal(1, server.ReadPair(central)[1]);
+        w.Hello();
+        Assert.Equal(LinkState.Ready, w.State);
+        return w;
+    }
+
+    [Fact] public void Pairing_shows_the_same_code_and_needs_both_sides()
+    {
+        var w = new Watch(server);
+        server.OpenPairing();
+        Assert.True(w.Exchange());
+        Assert.Equal(w.Code, server.PairingCode);
+        server.ConfirmPairing();
+        Assert.Empty(store.All);
+        w.Confirm();
+        Assert.Single(store.All);
+        Assert.Equal(Protocol.Proof(w.Key, "pc"), server.ReadPair("w")[2..]);
+    }
+
+    [Fact] public void Watch_confirmation_alone_does_not_pair()
+    {
+        var w = new Watch(server);
+        server.OpenPairing();
+        w.Exchange();
+        w.Confirm();
+        Assert.Empty(store.All);
+        Wait(LinkServer.PairingWindowMs);
+        server.ConfirmPairing();
+        Assert.Empty(store.All);
+    }
+
+    [Fact] public void Pairing_is_refused_unless_opened() => Assert.False(new Watch(server).Exchange());
+
+    [Fact] public void A_second_device_cannot_take_over_while_digits_are_shown()
+    {
+        var w = new Watch(server);
+        server.OpenPairing();
+        w.Exchange();
+        Assert.False(new Watch(server, "other").Exchange());
+        Assert.Equal(w.Code, server.PairingCode);
+    }
+
+    [Fact] public void Bad_public_key_is_survived()
+    {
+        server.OpenPairing();
+        server.WritePair("w", [1, .. new byte[64]]);
+        Assert.Equal(0xFF, server.ReadPair("w")[0]);
+        Assert.True(new Watch(server).Exchange());
+    }
+
+    [Fact] public void Unpaired_device_controls_nothing()
+    {
+        var w = new Watch(server) { Key = RandomNumberGenerator.GetBytes(32) };
+        w.Hello();
+        Assert.Equal(LinkState.NoSession, w.State);
+        w.Send(FrameType.Tap, 0x0D);
+        Assert.Empty(keys.Log);
+    }
+
+    [Fact] public void Forged_replayed_and_foreign_frames_are_ignored()
+    {
+        var w = Paired();
+        var f = w.Frame(FrameType.Tap, 0x0D);
+        server.WriteCommand("other", f);
+        var bad = (byte[])f.Clone();
+        bad[6] ^= 1;
+        server.WriteCommand("w", bad);
+        Assert.Empty(keys.Log);
+        server.WriteCommand("w", f);
+        Wait(100);
+        server.WriteCommand("w", f);
+        Assert.Equal(["D+", "D-"], keys.Log);
+    }
+
+    [Fact] public void Old_hello_cannot_be_replayed()
+    {
+        var w = Paired();
+        var hello = w.Hello();
+        server.Closed("w");
+        server.WriteLink("w", hello);
+        Assert.Equal(LinkState.NoSession, w.State);
+    }
+
+    [Fact] public void Failed_hello_does_not_disturb_the_active_session()
+    {
+        var w = Paired();
+        w.Send(FrameType.State, 0x11);
+        new Watch(server, "x") { Id = w.Id, Key = new byte[32] }.Hello();
+        Assert.Equal(LinkState.Ready, w.State);
+        Assert.Contains((ushort)0x11, keys.Down);
+    }
+
+    [Fact] public void Tap_presses_and_releases()
+    {
+        var w = Paired();
+        w.Send(FrameType.Tap, 0x101);
+        Assert.Contains((ushort)0x101, keys.Down);
+        Wait(60);
+        Assert.Empty(keys.Down);
+    }
+
+    [Fact] public void Hold_lasts_while_heartbeats_arrive_and_ends_without_them()
+    {
+        var w = Paired();
+        for (var i = 0; i < 20; i++) { w.Send(FrameType.State, 0x11); Wait(900); }
+        Assert.Equal(["11+"], keys.Log);
+        Wait(InputEngine.LeaseMs + 40);
+        Assert.Equal(["11+", "11-"], keys.Log);
+    }
+
+    [Fact] public void Late_state_does_not_undo_a_newer_one()
+    {
+        var w = Paired();
+        var on = w.Frame(FrameType.State, 0x11);
+        w.Send(FrameType.State);
+        server.WriteCommand("w", on);
+        Assert.Empty(keys.Down);
+    }
+
+    [Fact] public void Tap_that_becomes_a_hold_stays_down_and_a_held_key_ignores_taps()
+    {
+        var w = Paired();
+        w.Send(FrameType.Tap, 0x11);
+        w.Send(FrameType.State, 0x11);
+        Wait(200);
+        w.Send(FrameType.Tap, 0x11);
+        Wait(200);
+        Assert.Equal(["11+"], keys.Log);
+    }
+
+    [Theory, InlineData("pause"), InlineData("close"), InlineData("forget"), InlineData("exit"), InlineData("reconnect")]
+    public void Everything_is_released(string how)
+    {
+        var w = Paired();
+        w.Send(FrameType.State, 0x11, 0x101);
+        w.Send(FrameType.Tap, 0x0D);
+        Assert.Equal(3, keys.Down.Count);
+        switch (how)
+        {
+            case "pause": engine.Paused = true; break;
+            case "close": server.Closed("w"); break;
+            case "forget": server.Forget(store.All[0].Id); break;
+            case "exit": engine.ReleaseAll(); break;
+            case "reconnect": w.Hello(); break;
+        }
+        Assert.Empty(keys.Down);
+        if (how != "pause") return;
+        w.Send(FrameType.State, 0x11);
+        w.Send(FrameType.Tap, 0x0D);
+        Assert.Empty(keys.Down);
+        Assert.Equal(LinkState.Paused, w.State);
+    }
+
+    [Fact] public void Guard_always_knows_at_least_what_is_down()
+    {
+        ushort[] known = [];
+        engine.DownChanged += k => known = k;
+        var w = Paired();
+        foreach (ushort[] s in new ushort[][] { [0x11], [0x11, 0x10], [0x10], [] })
+        {
+            w.Send(FrameType.State, s);
+            Assert.Equal(keys.Down.Order(), known.Order());
+        }
+    }
+
+    [Fact] public void Unknown_keys_and_malformed_frames_are_rejected()
+    {
+        var w = Paired();
+        w.Send(FrameType.Tap, 0x5B);
+        w.Send(FrameType.Tap, 0x0D, 0x0D);
+        w.Send((FrameType)9, 0x0D);
+        foreach (var n in new[] { 0, 1, 5, 20, 21, 200 }) { server.WriteCommand("w", new byte[n]); server.WriteLink("w", new byte[n]); server.WritePair("w", new byte[n]); }
+        Assert.Empty(keys.Log);
+    }
+
+    [Fact] public void Replay_window_accepts_reordering_once()
+    {
+        var r = new ReplayWindow();
+        Assert.True(r.Accept(1)); Assert.True(r.Accept(3)); Assert.True(r.Accept(2));
+        Assert.False(r.Accept(2)); Assert.False(r.Accept(0));
+        Assert.True(r.Accept(500)); Assert.False(r.Accept(3)); Assert.False(r.Accept(436)); Assert.True(r.Accept(437));
+    }
+
+    [Fact] public void Vectors_shared_with_the_watch()
+    {
+        byte[] B(byte start, int n) => Enumerable.Range(start, n).Select(i => (byte)i).ToArray();
+        var pair = Protocol.PairKey(B(1, 32), B(50, 16), B(70, 16));
+        var session = Protocol.SessionKey(pair, B(90, 16), B(110, 16));
+        var lines = new[]
+        {
+            Convert.ToHexString(pair), Convert.ToHexString(session),
+            Convert.ToHexString(Protocol.Commitment(B(0, 64), B(64, 64), B(70, 16))),
+            Protocol.Code(B(64, 64), B(0, 64), B(50, 16), B(70, 16)),
+            Convert.ToHexString(Protocol.Proof(pair, "hello", B(90, 16), B(110, 16), B(5, 8))),
+            Convert.ToHexString(Protocol.Seal(session, FrameType.State, 258, Protocol.Keys(0x11, 0x101))),
+        };
+        Assert.Equal(File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "vectors.txt")), lines);
+    }
+}
