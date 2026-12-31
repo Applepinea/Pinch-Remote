@@ -5,24 +5,18 @@ import WatchKit
 /// Runs the guided tests. Recording state lives on `queue`; published state on main.
 final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate {
     enum Step: String, CaseIterable, Identifiable {
-        case latency, brightPinch, dimPinch, daily, endurance
+        case live, quiet
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .latency: "1 延迟"
-            case .brightPinch: "2 亮屏捏合"
-            case .dimPinch: "3 变暗捏合"
-            case .daily: "4 日常动作"
-            case .endurance: "5 保活 30 分钟"
+            case .live: "1 实时捏合"
+            case .quiet: "2 误触 10 分钟"
             }
         }
         var hint: String {
             switch self {
-            case .latency: "手表靠近电脑，保持亮屏"
-            case .brightPinch: "看着屏幕，每震一下就双指互点两次"
-            case .dimPinch: "放下手腕等变暗，每震一下就双指互点两次"
-            case .daily: "放下手腕，随意活动，不要捏手指"
-            case .endurance: "放下手腕，照常躺着，不要按表冠"
+            case .live: "放下手腕，互点两下算一次，共 20 次，每次隔 2 秒。认出会震动"
+            case .quiet: "照常躺着，不要捏手指"
             }
         }
     }
@@ -33,6 +27,8 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var progress = ""
     @Published var result = ""
     @Published var taps = 0
+    @Published var pinches = 0
+    @Published var sensitivity = PinchDetector.Sensitivity.medium
     @Published var sessionText = "未保活"
 
     private let queue = DispatchQueue(label: "probe", qos: .userInteractive)
@@ -55,6 +51,7 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     private var batchStart: TimeInterval = 0
     private var rtts: [Double] = []
     private var samples = 0
+    private var detector = PinchDetector()
 
     func start() {
         link.onState = { [weak self] text, ok in
@@ -97,6 +94,7 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
         step = next
         result = ""
         taps = 0
+        pinches = 0
         startSession()
         startRecording(next)
         runner = Task { @MainActor [weak self] in
@@ -108,51 +106,12 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     func stop() { runner?.cancel() }
 
     @MainActor private func script(_ s: Step) async {
-        switch s {
-        case .latency:
-            guard await wait(2) else { return }
-            for i in 1...200 {
-                queue.async { self.link.ping() }
-                progress = "\(i)/200"
-                guard await wait(0.1) else { return }
-            }
-        case .brightPinch:
-            guard await countdown(3) else { return }
-            await cues(20)
-        case .dimPinch:
-            progress = "放下手腕，等 15 秒"
-            guard await wait(15) else { return }
-            await cues(20)
-        case .daily:
-            for left in stride(from: 90, to: 0, by: -1) {
-                progress = "\(left) 秒"
-                guard await wait(1) else { return }
-            }
-        case .endurance:
-            for left in stride(from: 1800, to: 0, by: -1) {
-                progress = "\(left / 60):" + String(format: "%02d", left % 60)
-                // Latency while dimmed, sampled sparsely.
-                if left % 5 == 0 { queue.async { self.link.ping() } }
-                guard await wait(1) else { return }
-            }
+        // `live` ends when the wearer presses stop; the limit only bounds a forgotten run.
+        for left in stride(from: s == .live ? 300 : 600, to: 0, by: -1) {
+            progress = "\(left / 60):" + String(format: "%02d", left % 60)
+            if left % 5 == 0 { queue.async { self.link.ping() } }
+            guard await wait(1) else { return }
         }
-    }
-
-    @MainActor private func cues(_ count: Int) async {
-        for i in 1...count {
-            progress = "\(i)/\(count)"
-            event("cue \(i)")
-            WKInterfaceDevice.current().play(.click)
-            guard await wait(Double.random(in: 2.6...3.6)) else { return }
-        }
-    }
-
-    @MainActor private func countdown(_ n: Int) async -> Bool {
-        for i in stride(from: n, to: 0, by: -1) {
-            progress = "\(i)"
-            guard await wait(1) else { return false }
-        }
-        return true
     }
 
     private func wait(_ seconds: Double) async -> Bool {
@@ -162,17 +121,17 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @MainActor private func finish(cancelled: Bool) {
         let name = step?.rawValue ?? ""
         let count = taps
+        let found = pinches
         motion.stopDeviceMotionUpdates()
         queue.async {
             self.flushMotion()
             self.heartbeat?.cancel()
             self.heartbeat = nil
-            self.record("end \(name) cancelled=\(cancelled) samples=\(self.samples) taps=\(count) dropped=\(self.link.dropped)")
+            self.record("end \(name) cancelled=\(cancelled) samples=\(self.samples) taps=\(count) pinches=\(found) dropped=\(self.link.dropped)")
             let sorted = self.rtts.sorted()
-            let text = sorted.isEmpty
-                ? "传感器 \(self.samples) 条"
-                : String(format: "往返 中位 %.0f / 95%% %.0f ms", sorted[sorted.count / 2], sorted[Int(Double(sorted.count - 1) * 0.95)])
-            DispatchQueue.main.async { self.result = (cancelled ? "已停止 · " : "完成 · ") + text }
+            var text = "识别到 \(found) 次"
+            if !sorted.isEmpty { text += String(format: " · 往返 %.0f ms", sorted[sorted.count / 2]) }
+            DispatchQueue.main.async { self.result = text }
         }
         session?.invalidate()
         step = nil
@@ -181,10 +140,12 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     }
 
     private func startRecording(_ s: Step) {
+        let level = sensitivity
         queue.async {
+            self.detector = PinchDetector(sensitivity: level)
             self.rtts = []
             self.samples = 0
-            self.record("begin \(s.rawValue)")
+            self.record("begin \(s.rawValue) level=\(level.rawValue)")
             let t = DispatchSource.makeTimerSource(queue: self.queue)
             t.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(5))
             t.setEventHandler { [weak self] in self?.beat() }
@@ -206,6 +167,14 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
 
     private func append(_ m: CMDeviceMotion) {
         samples += 1
+        let a = m.userAcceleration, g = m.rotationRate
+        if detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: g.x, gy: g.y, gz: g.z) {
+            record("pinch")
+            DispatchQueue.main.async {
+                self.pinches += 1
+                WKInterfaceDevice.current().play(.click)
+            }
+        }
         if batch.isEmpty { batchStart = m.timestamp }
         batch.append(le: UInt16(clamping: Int((m.timestamp - batchStart) * 1000)))
         for v in [m.userAcceleration.x, m.userAcceleration.y, m.userAcceleration.z] {

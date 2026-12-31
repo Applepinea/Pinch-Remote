@@ -33,6 +33,11 @@ struct ProbeView: View {
                     .foregroundStyle(probe.connected ? amber : .secondary)
                 if !probe.result.isEmpty { Text(probe.result).font(.footnote) }
             }
+            Picker("灵敏度", selection: $probe.sensitivity) {
+                Text("低").tag(PinchDetector.Sensitivity.low)
+                Text("中").tag(PinchDetector.Sensitivity.medium)
+                Text("高").tag(PinchDetector.Sensitivity.high)
+            }
             ForEach(Probe.Step.allCases) { step in
                 Button { probe.run(step) } label: {
                     VStack(alignment: .leading) {
@@ -47,12 +52,12 @@ struct ProbeView: View {
 
     private func running(_ step: Probe.Step) -> some View {
         VStack(spacing: 6) {
-            Text(probe.progress).font(.title3.monospacedDigit())
+            Text("捏合 \(probe.pinches)").font(.title2.monospacedDigit()).foregroundStyle(amber)
+            Text(probe.progress).font(.caption.monospacedDigit())
             Button { probe.primary() } label: {
-                Text("互点 \(probe.taps)").frame(maxWidth: .infinity, minHeight: 44)
+                Text("点屏幕 \(probe.taps)").frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .handGestureShortcut(.primaryAction)
             Text(step.hint).font(.caption2).multilineTextAlignment(.center)
             Text("\(probe.sessionText) · \(probe.connected ? "已连接" : "未连接")")
                 .font(.caption2).foregroundStyle(.secondary)

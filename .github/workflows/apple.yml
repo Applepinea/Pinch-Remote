@@ -14,6 +14,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Test the pinch detector
+        run: |
+          swiftc apple/Watch/PinchDetector.swift apple/Tests/main.swift -o /tmp/detector-tests
+          /tmp/detector-tests
       - run: brew install xcodegen
       - name: Build unsigned apps
         working-directory: apple
