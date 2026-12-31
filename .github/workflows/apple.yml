@@ -102,4 +102,6 @@ jobs:
         if: always()
         with:
           name: screens-${{ matrix.device }}
-          path: apple/build/screens
+          path: |
+            apple/build/screens
+            apple/build/stacks
