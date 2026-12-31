@@ -45,6 +45,7 @@ struct PinchDetector {
     private var points: [Point] = []
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
+    private var ignored = (from: 0.0, to: 0.0)
     private var lastSingle = (time: -Double.infinity, jolt: 0.0)
 
     init(gesture: Gesture = .both, single: Sensitivity = Sensitivity(), double: Sensitivity = Sensitivity()) {
@@ -52,6 +53,9 @@ struct PinchDetector {
         self.single = single
         self.double = double
     }
+
+    /// Our own haptic shakes the watch during this time.
+    mutating func ignore(from: Double, to: Double) { ignored = (from, to) }
 
     /// Feed one sample: time in seconds, user acceleration in g, rotation rate in rad/s.
     /// Returns the pinch that has just been recognised, if any.
@@ -64,6 +68,7 @@ struct PinchDetector {
             let z = az - 2 * last[1].z + last[0].z
             p.jolt = (x * x + y * y + z * z).squareRoot()
         }
+        if time >= ignored.from, time < ignored.to { p.jolt = min(p.jolt, 0.01) }
         if last.count == 2 { last.removeFirst() }
         last.append((time, ax, ay, az))
         points.append(p)

@@ -40,6 +40,24 @@ r = run(V(z: -0.5), gravity: flat, shake: true)
 check(r.x < 40, "pinching holds the pointer", r)
 r = run(V(z: -0.6), gravity: flat, seconds: 3)
 check(r.stick.x == 32767 && r.stick.y == 0, "stick reaches its end", r)
+/// A turn at 0.5 rad/s for a second with vibration from 0.30 to `end`; pixels moved after 0.25 s.
+func buzzed(until end: Double, sure: Double, latest: Double) -> (during: Int, after: Int) {
+    var aim = Aim(), during = 0, after = 0
+    for i in 0..<100 {
+        let t = Double(i) / 100, on = t >= 0.30 && t < end
+        if i == 25 { aim.expectShake(from: 0.28, sure: sure, latest: latest) }
+        aim.add(time: t, rotation: V(z: -0.5 + (on ? (i % 2 == 0 ? 0.3 : -0.3) : 0)), gravity: flat, acceleration: V())
+        if let m = aim.takeMove(), t >= 0.28 { if t < end { during += Int(m.dx) } else { after += Int(m.dx) } }
+    }
+    return (during, after)
+}
+let click = buzzed(until: 0.35, sure: 0.38, latest: 0.38)
+check(click.during == 0 && click.after > 200, "a click does not move the pointer, and then it goes on", click)
+let long = buzzed(until: 0.6, sure: 0.45, latest: 0.85)
+check(long.during == 0 && long.after > 120, "a long haptic is waited out", long)
+let endless = buzzed(until: 1, sure: 0.45, latest: 0.5)
+check(endless.during > 0, "but not for ever", endless)
+
 var aim = Aim()
 for i in 0..<300 { aim.add(time: Double(i) / 100, rotation: V(z: i < 200 ? -1 : 1), gravity: flat, acceleration: V()) }
 check(aim.stick.x < 0, "stick comes back at once after turning too far", aim.stick)

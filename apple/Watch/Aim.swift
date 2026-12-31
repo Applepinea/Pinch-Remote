@@ -6,6 +6,7 @@ struct Aim {
     struct Vector {
         var x = 0.0, y = 0.0, z = 0.0
         static func * (a: Vector, k: Double) -> Vector { Vector(x: a.x * k, y: a.y * k, z: a.z * k) }
+        static func + (a: Vector, b: Vector) -> Vector { Vector(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z) }
         func dot(_ b: Vector) -> Double { x * b.x + y * b.y + z * b.z }
         func cross(_ b: Vector) -> Vector { Vector(x: y * b.z - z * b.y, y: z * b.x - x * b.z, z: x * b.y - y * b.x) }
         var length: Double { dot(self).squareRoot() }
@@ -13,6 +14,7 @@ struct Aim {
 
     private static let still = 0.035        // rad/s; below this the wrist is resting
     private static let bump = 0.10          // g; a pinch shakes the wrist, so hold still for it
+    private static let shaking = 0.12       // rad/s; second difference, 0.03 for a calm wrist
     private static let fullTilt = 0.42      // rad of turning for a stick at its end
     private static let stickRest = 0.10
 
@@ -23,10 +25,16 @@ struct Aim {
 
     private var last: Double?
     private var quietFrom = 0.0
+    private var shake = (from: 0.0, sure: 0.0, latest: 0.0)
+    private var turns: [Vector] = []
     private var recent: [Vector] = []
     private var right = Vector(y: -1)
     private var move = (x: 0.0, y: 0.0)
     private var tilt = (x: 0.0, y: 0.0)
+
+    /// Our own haptic is about to shake the watch, too softly to look like a bump but enough to
+    /// push the pointer. Hold still until `sure`, then until the shaking ends, at most to `latest`.
+    mutating func expectShake(from: Double, sure: Double, latest: Double) { shake = (from, sure, latest) }
 
     mutating func add(time: Double, rotation w: Vector, gravity: Vector, acceleration a: Vector) {
         let dt = min(0.05, max(0, time - (last ?? time)))
@@ -37,6 +45,15 @@ struct Aim {
             recent.removeFirst()
         }
         recent.append(a)
+        var jerk = 0.0
+        if turns.count == 2 {
+            jerk = (w + turns[1] * -2 + turns[0]).length
+            turns.removeFirst()
+        }
+        turns.append(w)
+        if time >= shake.from, time < shake.sure || (time < shake.latest && jerk > Self.shaking) {
+            quietFrom = max(quietFrom, time < shake.sure ? shake.sure : time + 0.03)
+        }
         guard time >= quietFrom else { return }
 
         let up = gravity * -1

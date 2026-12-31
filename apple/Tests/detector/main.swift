@@ -46,6 +46,13 @@ let quick = stride(from: 1.0, to: 3.9, by: 0.32).map { ($0, 0.3) }
 expect(count(0, .single, spikes: quick), quick.count, "single mode: quick pinches all count")
 expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.32)], noise: 0.02), 2, "single mode: restless wrist, an equal pinch follows")
 expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.16)], noise: 0.02), 1, "single mode: restless wrist, a weak shake does not count")
+var own = PinchDetector(gesture: .single), heard = 0
+own.ignore(from: 0.95, to: 1.05)
+for i in 0..<300 {
+    let bump = i == 100 || i == 200 ? 0.15 : 0
+    if own.add(time: Double(i) / 100, ax: bump, ay: 0, az: 0, gx: 0.1, gy: 0, gz: 0) != nil { heard += 1 }
+}
+expect(heard, 1, "our own haptic is not a pinch")
 for (light, heavy) in zip(-3...2, -2...3) {
     let faint = [(1.0, 0.13), (2.0, 0.17), (3.0, 0.10), (3.18, 0.07)]
     let less = count(light, .both, spikes: faint, noise: 0.004), more = count(heavy, .both, spikes: faint, noise: 0.004)

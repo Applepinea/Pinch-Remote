@@ -182,6 +182,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         guard touch == nil, code != 0, status == .ready else { return }
         touchedAt = ProcessInfo.processInfo.systemUptime
         queue.async { self.link.hold([code]) }
+        deafen()
         let beat = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.queue.async { self.link.hold([code]) }
@@ -198,7 +199,14 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         self.touch = nil
         touchedAt = ProcessInfo.processInfo.systemUptime
         queue.async { self.link.hold([]) }
+        deafen()
         lit = nil
+    }
+
+    /// A finger landing on the screen or leaving it knocks the watch like a pinch.
+    private func deafen() {
+        let until = ProcessInfo.processInfo.systemUptime + 0.45
+        queue.async { self.deafUntil = max(self.deafUntil, until) }
     }
 
     /// The button's own action also follows a touch, which has done its work already. It
@@ -223,16 +231,30 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     func scroll(_ notches: Int) {
         guard settings.crown != .off, notches != 0 else { return }
         let delta = Int16(clamping: notches * (settings.crown == .wheel ? 120 : -120))
-        queue.async { self.link.scroll(delta) }
+        let now = ProcessInfo.processInfo.systemUptime
+        queue.async {
+            self.link.scroll(delta)
+            // Every notch clicks.
+            self.aim.expectShake(from: now, sure: now + 0.13, latest: now + 0.13)
+            self.detector.ignore(from: now, to: now + 0.13)
+        }
     }
 
     func startPairing() { queue.async { self.link.startPairing() } }
     func cancelPairing() { queue.async { self.link.cancelPairing() } }
 
-    /// Stronger haptics shake the wrist, so do not listen to our own.
+    /// Haptics shake the watch, so neither pinches nor the pointer may listen to our own. In
+    /// recordings a click shakes it from 50 to 100 ms after this call.
     private func buzz(_ type: WKHapticType) {
-        if type != .click {
-            queue.async { self.deafUntil = ProcessInfo.processInfo.systemUptime + 0.6 }
+        let now = ProcessInfo.processInfo.systemUptime
+        queue.async {
+            if type == .click {
+                self.aim.expectShake(from: now + 0.03, sure: now + 0.13, latest: now + 0.13)
+                self.detector.ignore(from: now + 0.03, to: now + 0.13)
+            } else {
+                self.aim.expectShake(from: now + 0.03, sure: now + 0.2, latest: now + 0.6)
+                self.deafUntil = max(self.deafUntil, now + 0.6)
+            }
         }
         WKInterfaceDevice.current().play(type)
     }
