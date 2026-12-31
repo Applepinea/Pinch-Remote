@@ -30,7 +30,11 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var singles = 0
     @Published var doubles = 0
     @AppStorage("gesture") var gesture = PinchDetector.Gesture.both
-    @AppStorage("sensitivity") var sensitivity = PinchDetector.Sensitivity.medium
+    @AppStorage("singleSensitivity") var singleLevel = PinchDetector.Sensitivity.medium
+    @AppStorage("doubleSensitivity") var doubleLevel = PinchDetector.Sensitivity.medium
+    /// Use the watchOS double tap while the screen is lit. It does not work while dimmed,
+    /// so our own recogniser always covers that.
+    @AppStorage("systemDouble") var systemDouble = false
     @Published var sessionText = "未保活"
 
     private let queue = DispatchQueue(label: "probe", qos: .userInteractive)
@@ -54,6 +58,7 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     private var rtts: [Double] = []
     private var samples = 0
     private var detector = PinchDetector()
+    private var useSystem = false
 
     func start() {
         link.onState = { [weak self] text, ok in
@@ -87,6 +92,12 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     func primary() {
         taps += 1
         event("primary")
+    }
+
+    func systemPinch() {
+        doubles += 1
+        event("pinch system")
+        WKInterfaceDevice.current().play(.click)
     }
 
     // MARK: Running a step
@@ -143,13 +154,14 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     }
 
     private func startRecording(_ s: Step) {
-        let level = sensitivity
+        let one = singleLevel, two = doubleLevel, system = systemDouble
         let kind = gesture
         queue.async {
-            self.detector = PinchDetector(gesture: kind, sensitivity: level)
+            self.detector = PinchDetector(gesture: kind, single: one, double: two)
             self.rtts = []
             self.samples = 0
-            self.record("begin \(s.rawValue) gesture=\(kind.rawValue) level=\(level.rawValue)")
+            self.record("begin \(s.rawValue) gesture=\(kind.rawValue) single=\(one.rawValue) double=\(two.rawValue) system=\(system)")
+            self.useSystem = system
             let t = DispatchSource.makeTimerSource(queue: self.queue)
             t.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(5))
             t.setEventHandler { [weak self] in self?.beat() }
@@ -173,11 +185,13 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
         samples += 1
         let a = m.userAcceleration, g = m.rotationRate
         if let found = detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: g.x, gy: g.y, gz: g.z) {
-            record("pinch \(found.rawValue)")
-            DispatchQueue.main.async {
+            // Still recognised, so that it cannot turn into singles, but the system reports it.
+            let skip = found == .double && useSystem && !dim
+            record("pinch \(found.rawValue)\(skip ? " skipped" : "")")
+            if !skip { DispatchQueue.main.async {
                 if found == .single { self.singles += 1 } else { self.doubles += 1 }
                 WKInterfaceDevice.current().play(.click)
-            }
+            } }
         }
         if batch.isEmpty { batchStart = m.timestamp }
         batch.append(le: UInt16(clamping: Int((m.timestamp - batchStart) * 1000)))

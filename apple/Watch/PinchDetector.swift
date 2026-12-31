@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Each pinch is a short spike in the second difference of acceleration. A double pinch is
 /// two spikes 90-250 ms apart, scored by how much they stand out from a steady wrist.
-/// A single pinch is one strong spike after a steady wrist.
+/// A single pinch is one spike after a steady wrist, scored the same way.
 /// No Apple-only frameworks, so it can be tested on its own.
 struct PinchDetector {
     enum Pinch: String { case single, double }
@@ -24,12 +24,11 @@ struct PinchDetector {
             }
         }
 
-        /// Smallest single spike and largest preceding median motion, both in g.
-        fileprivate var single: (spike: Double, quiet: Double) {
+        fileprivate var singleScore: Double {
             switch self {
-            case .low: (0.28, 0.015)
-            case .medium: (0.28, 0.02)
-            case .high: (0.25, 0.03)
+            case .low: 1.75
+            case .medium: 1.25
+            case .high: 1.0
             }
         }
     }
@@ -38,22 +37,24 @@ struct PinchDetector {
 
     private static let floor = 0.06
     private static let gap = 0.09...0.25
-    private static let rebound = 0.36       // a weaker second spike is the hand settling
-    private static let singleBefore = 0.8
+    private static let singleFloor = 0.10
     private static let maxSpin = 1.1        // rad/s; a turning wrist is not a pinch
     private static let refractory = 0.6
+    private static let singleRefractory = 0.4
     private static let history = 25         // samples needed before the first spike
     private static let lookahead = 32       // samples needed after it, at 100 Hz
 
     let gesture: Gesture
-    let sensitivity: Sensitivity
+    let single: Sensitivity
+    let double: Sensitivity
     private var points: [Point] = []
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
 
-    init(gesture: Gesture = .both, sensitivity: Sensitivity = .medium) {
+    init(gesture: Gesture = .both, single: Sensitivity = .medium, double: Sensitivity = .medium) {
         self.gesture = gesture
-        self.sensitivity = sensitivity
+        self.single = single
+        self.double = double
     }
 
     /// Feed one sample: time in seconds, user acceleration in g, rotation rate in rad/s.
@@ -78,7 +79,8 @@ struct PinchDetector {
         case .double: return checkDouble(Self.history) ? .double : nil
         case .both:
             if checkDouble(Self.history) { return .double }
-            return checkSingle(Self.history) ? .single : nil
+            // A stronger spike right behind this one is the real pinch; let it decide.
+            return !strongerFollows(Self.history) && checkSingle(Self.history) ? .single : nil
         }
     }
 
@@ -101,14 +103,27 @@ struct PinchDetector {
 
     private mutating func checkSingle(_ a: Int) -> Bool {
         let spike = points[a]
-        guard spike.time >= readyAt, isSpike(a), spike.jolt >= sensitivity.single.spike,
-              median((a - 18)..<(a - 3)) <= sensitivity.single.quiet,
-              peak((a - 25)..<(a - 3), \.jolt) <= Self.singleBefore * spike.jolt,
-              peak((a - 18)..<(a + 6), \.spin) <= Self.maxSpin
-        else { return false }
-        readyAt = spike.time + Self.refractory
+        guard spike.time >= readyAt, spike.jolt >= Self.singleFloor, isSpike(a) else { return false }
+        let spin = peak((a - 18)..<(a + 6), \.spin)
+        let score = -2.325
+            + 2.200 * log(spike.jolt)
+            - 1.327 * log(median((a - 18)..<(a - 3)) + 0.003)
+            - 0.262 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
+            - 0.756 * log(spin + 0.05)
+        guard spin <= Self.maxSpin, score >= single.singleScore else { return false }
+        readyAt = spike.time + (gesture == .both ? Self.singleRefractory : Self.refractory)
         return true
     }
+
+    private func strongerFollows(_ a: Int) -> Bool {
+        ((a + 1)..<(points.count - 5)).contains {
+            points[$0].time - points[a].time <= 0.27 && points[$0].jolt > points[a].jolt && isSpike($0)
+        }
+    }
+
+    /// Smallest second spike, relative to the first. Soon after a hard pinch a weak spike is
+    /// the hand settling; later on it is a light second pinch.
+    private func rebound(_ gap: Double) -> Double { gap >= 0.155 ? 0.22 : 0.36 }
 
     private mutating func checkDouble(_ a: Int) -> Bool {
         let first = points[a]
@@ -117,12 +132,12 @@ struct PinchDetector {
         for b in (a + 8)..<(points.count - 5) {
             let gap = points[b].time - first.time
             guard Self.gap.contains(gap), isSpike(b),
-                  points[b].jolt >= Self.rebound * first.jolt,
+                  points[b].jolt >= rebound(gap) * first.jolt,
                   peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin else { continue }
             let s = score(a, b, gap)
             if best == nil || s > best!.score { best = (s, points[b].time) }
         }
-        guard let best, best.score >= sensitivity.doubleScore else { return false }
+        guard let best, best.score >= self.double.doubleScore else { return false }
         readyAt = best.time + Self.refractory
         return true
     }
