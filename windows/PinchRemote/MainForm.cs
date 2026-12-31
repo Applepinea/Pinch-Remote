@@ -18,6 +18,7 @@ sealed class MainForm : Form
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 30 };
     string sent = "";
+    bool sized;
     readonly TaskCompletionSource<bool> opened = new();
 
     /// Whether the page came up.
@@ -32,14 +33,11 @@ sealed class MainForm : Form
     public MainForm(Controls app)
     {
         this.app = app;
-        AutoScaleDimensions = new(96, 96);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
         Text = "Pinch Remote";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         BackColor = view.DefaultBackgroundColor = Dark ? Color.FromArgb(28, 26, 39) : Color.FromArgb(227, 225, 234);
-        ClientSize = new(1180, 700);
-        MinimumSize = new(760, 520);
-        StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Load += async (_, _) => await Open();
         timer.Tick += (_, _) => Push();
@@ -113,6 +111,15 @@ sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        if (!sized)
+        {
+            sized = true;
+            var room = Screen.FromHandle(Handle).WorkingArea;
+            var want = LogicalToDeviceUnits(new Size(1180, 740));
+            MinimumSize = LogicalToDeviceUnits(new Size(760, 520));
+            Size = new(Math.Min(want.Width, room.Width * 9 / 10), Math.Min(want.Height, room.Height * 9 / 10));
+            Location = new(room.X + (room.Width - Width) / 2, room.Y + (room.Height - Height) / 2);
+        }
         var dark = Dark ? 1 : 0;
         _ = DwmSetWindowAttribute(Handle, 20, ref dark, 4);
     }
