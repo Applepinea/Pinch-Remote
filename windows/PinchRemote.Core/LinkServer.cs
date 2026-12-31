@@ -164,7 +164,8 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
         {
             if (nowMs() >= pairingUntil || d.Length == 0) return;
             try { PairStep(central, d); }
-            catch (CryptographicException) { pairing = null; }
+            // Windows reports an invalid public key as an unsupported platform.
+            catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException) { pairing = null; }
         }
         Changed?.Invoke();
     }
