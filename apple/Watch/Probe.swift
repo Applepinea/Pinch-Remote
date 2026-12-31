@@ -30,8 +30,8 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var singles = 0
     @Published var doubles = 0
     @AppStorage("gesture") var gesture = PinchDetector.Gesture.both
-    @AppStorage("singleSensitivity") var singleLevel = PinchDetector.Sensitivity.medium
-    @AppStorage("doubleSensitivity") var doubleLevel = PinchDetector.Sensitivity.medium
+    @AppStorage("singleStep") var singleStep = 0
+    @AppStorage("doubleStep") var doubleStep = 0
     /// Use the watchOS double tap while the screen is lit. It does not work while dimmed,
     /// so our own recogniser always covers that.
     @AppStorage("systemDouble") var systemDouble = false
@@ -154,13 +154,13 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     }
 
     private func startRecording(_ s: Step) {
-        let one = singleLevel, two = doubleLevel, system = systemDouble
+        let one = PinchDetector.Sensitivity(singleStep), two = PinchDetector.Sensitivity(doubleStep), system = systemDouble
         let kind = gesture
         queue.async {
             self.detector = PinchDetector(gesture: kind, single: one, double: two)
             self.rtts = []
             self.samples = 0
-            self.record("begin \(s.rawValue) gesture=\(kind.rawValue) single=\(one.rawValue) double=\(two.rawValue) system=\(system)")
+            self.record("begin \(s.rawValue) gesture=\(kind.rawValue) single=\(one.step) double=\(two.step) system=\(system)")
             self.useSystem = system
             let t = DispatchSource.makeTimerSource(queue: self.queue)
             t.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(5))

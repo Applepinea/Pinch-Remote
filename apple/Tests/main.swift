@@ -1,9 +1,9 @@
 import Foundation
 
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
-func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
+func count(_ step: Int = 0, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
            spin: Double = 0.1, noise: Double = 0.001, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
-    var d = PinchDetector(gesture: gesture, single: level, double: level)
+    var d = PinchDetector(gesture: gesture, single: .init(step), double: .init(step))
     var hits = 0
     for i in 0..<Int(seconds * 100) {
         let t = Double(i) / 100
@@ -32,18 +32,25 @@ expect(count(spikes: [(1, 0.3), (1.2, 0.3), (1.4, 0.3), (1.6, 0.3)]), 1, "burst 
 expect(count(spikes: [(1, 0.12), (1.19, 0.09)]), 1, "light double pinch")
 expect(count(spikes: [(1, 0.12), (1.19, 0.12)], noise: 0.02), 0, "restless wrist")
 expect(count(spikes: [(1, 0.3), (1.19, 0.3)], dropFrom: 2), 1, "survives a sensor gap")
-expect(count(.medium, .single, spikes: [(1, 0.3)]), 1, "single mode: one pinch")
-expect(count(.medium, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode: double pinch counts once")
-expect(count(.medium, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
-expect(count(.medium, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
-expect(count(.medium, .single, spikes: [(1, 0.08)]), 0, "single mode: weak bump")
-expect(count(.medium, .both, spikes: [(1, 0.45), (1.12, 0.12)], only: .single), 1, "both mode: rebound is a single")
-expect(count(.medium, .both, spikes: [(1, 0.3), (1.18, 0.08)], only: .double), 1, "both mode: light second pinch is a double")
-expect(count(.medium, .both, spikes: [(1, 0.3), (1.18, 0.08)], only: .single), 0, "both mode: and not a single")
-expect(count(.medium, .single, spikes: [(1, 0.16)]), 1, "single mode: light pinch")
-expect(count(.medium, .single, spikes: [(1, 0.16)], noise: 0.02), 0, "single mode: restless wrist")
+expect(count(0, .single, spikes: [(1, 0.3)]), 1, "single mode: one pinch")
+expect(count(0, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode: double pinch counts once")
+expect(count(0, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
+expect(count(0, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
+expect(count(0, .single, spikes: [(1, 0.08)]), 0, "single mode: weak bump")
+expect(count(0, .both, spikes: [(1, 0.45), (1.12, 0.12)], only: .single), 1, "both mode: rebound is a single")
+expect(count(0, .both, spikes: [(1, 0.3), (1.18, 0.08)], only: .double), 1, "both mode: light second pinch is a double")
+expect(count(0, .both, spikes: [(1, 0.3), (1.18, 0.08)], only: .single), 0, "both mode: and not a single")
+expect(count(0, .single, spikes: [(1, 0.16)]), 1, "single mode: light pinch")
+expect(count(0, .single, spikes: [(1, 0.16)], noise: 0.02), 0, "single mode: restless wrist")
+for (light, heavy) in zip(-3...2, -2...3) {
+    let faint = [(1.0, 0.13), (2.0, 0.17), (3.0, 0.10), (3.18, 0.07)]
+    let less = count(light, .both, spikes: faint, noise: 0.004), more = count(heavy, .both, spikes: faint, noise: 0.004)
+    expect(more >= less ? 1 : 0, 1, "step \(heavy) hears at least as much as \(light): \(less) to \(more)")
+}
+expect(count(-3, .both, spikes: [(1, 0.4), (1.18, 0.35)], only: .double), 1, "lowest step still hears a firm double")
+expect(count(9, .single, spikes: [(1, 0.3)]), 1, "out of range step is clamped")
 let mixed = [(1.0, 0.3), (2.0, 0.3), (2.19, 0.3), (3.2, 0.3)]
-expect(count(.medium, .both, spikes: mixed, only: .single), 2, "both mode: singles")
-expect(count(.medium, .both, spikes: mixed, only: .double), 1, "both mode: double")
-expect(count(.medium, .both, spikes: [(1, 0.3), (1.19, 0.3)], only: .single), 0, "both mode: double is not split")
+expect(count(0, .both, spikes: mixed, only: .single), 2, "both mode: singles")
+expect(count(0, .both, spikes: mixed, only: .double), 1, "both mode: double")
+expect(count(0, .both, spikes: [(1, 0.3), (1.19, 0.3)], only: .single), 0, "both mode: double is not split")
 exit(failed ? 1 : 0)

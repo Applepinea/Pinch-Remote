@@ -13,24 +13,18 @@ struct PinchDetector {
     /// for a second pinch has passed, about 0.3 s, so that a double is never split.
     enum Gesture: String, CaseIterable { case double, single, both }
 
-    enum Sensitivity: String, CaseIterable {
-        case low, medium, high
+    /// Seven steps, -3 (fewest accidental triggers) to 3 (lightest pinches). 0 is the default.
+    struct Sensitivity: Equatable {
+        static let range = -3...3
+        let step: Int
 
-        fileprivate var doubleScore: Double {
-            switch self {
-            case .low: 1.75
-            case .medium: 1.25
-            case .high: 0.75
-            }
+        init(_ step: Int = 0) {
+            self.step = min(Self.range.upperBound, max(Self.range.lowerBound, step))
         }
 
-        fileprivate var singleScore: Double {
-            switch self {
-            case .low: 1.75
-            case .medium: 1.25
-            case .high: 1.0
-            }
-        }
+        // Scores a pinch must reach. Chosen from recordings; see docs/PROBE_RESULTS.md.
+        fileprivate var doubleScore: Double { [2.25, 1.9, 1.55, 1.25, 1.0, 0.75, 0.5][step + 3] }
+        fileprivate var singleScore: Double { [2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5][step + 3] }
     }
 
     private struct Point { var time = 0.0, jolt = 0.0, spin = 0.0 }
@@ -51,7 +45,7 @@ struct PinchDetector {
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
 
-    init(gesture: Gesture = .both, single: Sensitivity = .medium, double: Sensitivity = .medium) {
+    init(gesture: Gesture = .both, single: Sensitivity = Sensitivity(), double: Sensitivity = Sensitivity()) {
         self.gesture = gesture
         self.single = single
         self.double = double
