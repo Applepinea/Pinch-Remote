@@ -18,6 +18,16 @@ sealed class MainForm : Form
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 30 };
     string sent = "";
+    readonly TaskCompletionSource<bool> opened = new();
+
+    /// Whether the page came up.
+    public Task<bool> Opened => opened.Task;
+
+    public async Task Picture(string png)
+    {
+        using var to = File.Create(png);
+        await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, to);
+    }
 
     public MainForm(Controls app)
     {
@@ -51,12 +61,13 @@ sealed class MainForm : Form
             web.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith("data:text/html", StringComparison.Ordinal);
             web.WebMessageReceived += (_, e) => Do(e.TryGetWebMessageAsString());
             // A new page knows nothing yet.
-            web.NavigationCompleted += (_, _) => { sent = ""; timer.Start(); };
+            web.NavigationCompleted += (_, e) => { sent = ""; timer.Start(); opened.TrySetResult(e.IsSuccess); };
             using var html = new StreamReader(typeof(MainForm).Assembly.GetManifestResourceStream("index.html")!);
             view.NavigateToString(html.ReadToEnd());
         }
         catch (Exception e)
         {
+            opened.TrySetResult(false);
             if (IsDisposed) return;
             Log.Add($"窗口没有打开：{e.Message}");
             Controls.Clear();
