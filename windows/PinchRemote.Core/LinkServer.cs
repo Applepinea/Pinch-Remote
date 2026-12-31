@@ -44,7 +44,8 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// Events run on the caller's thread while no lock is held.
     public event Action? Changed;
     public event Action<string>? Log;
-    public event Action<ushort, string>? Action;
+    public event Action<ushort>? Tapped;
+    public event Action? PadWanted;
 
     public string? ConnectedName { get { lock (gate) return session?.Device.Name; } }
     public bool PairingOpen { get { lock (gate) return nowMs() < pairingUntil; } }
@@ -124,6 +125,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     public void WriteCommand(string central, byte[] frame)
     {
         ushort tapped = 0;
+        var pad = false;
         lock (gate)
         {
             if (session is not { } s || s.Central != central) return;
@@ -139,9 +141,13 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
                     engine.Tap(keys[0]);
                     tapped = keys[0];
                     break;
+                case FrameType.Pad when keys.Length == 0:
+                    pad = true;
+                    break;
             }
         }
-        if (tapped != 0) Action?.Invoke(tapped, "点按");
+        if (tapped != 0) Tapped?.Invoke(tapped);
+        if (pad) PadWanted?.Invoke();
     }
 
     // Pairing: [1][watch key] -> [1][pc key][commitment]; [2][watch nonce] -> [2][pc nonce];

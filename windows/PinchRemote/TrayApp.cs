@@ -1,0 +1,128 @@
+using System.Drawing.Drawing2D;
+using Microsoft.Win32;
+using PinchRemote.Core;
+
+namespace PinchRemote;
+
+/// Wires everything together and lives in the tray.
+sealed class TrayApp : ApplicationContext
+{
+    readonly Gamepad pad = new();
+    readonly Guard guard = new();
+    readonly DeviceStore store = new();
+    readonly InputEngine engine;
+    readonly LinkServer server;
+    readonly Radio radio;
+    readonly System.Threading.Timer tick;
+    readonly NotifyIcon icon;
+    readonly ToolStripMenuItem pause;
+    readonly System.Windows.Forms.Timer refresh = new() { Interval = 200 };
+    MainForm? form;
+    string shown = "";
+
+    sealed class Sink(Gamepad pad) : IInputSink
+    {
+        public void Set(ushort key, bool down)
+        {
+            try { if (KeyCodes.IsPad(key)) pad.Set(key, down); else WindowsInput.Set(key, down); }
+            catch (Exception e) { Log.Add($"{KeyCodes.Name(key)} 没有送达：{e.Message}"); }
+        }
+    }
+
+    public TrayApp()
+    {
+        engine = new(new Sink(pad), () => Environment.TickCount64);
+        engine.DownChanged += guard.Report;
+        server = new(engine, store, () => Environment.TickCount64);
+        server.Log += t => Log.Add(t);
+        server.Tapped += k => Log.Add($"点按 {KeyCodes.Name(k)}", keep: false);
+        server.PadWanted += () => pad.Plug();
+        radio = new(server);
+        tick = new(_ => engine.Tick(), null, 10, 10);
+
+        pause = new("暂停控制", null, (_, _) => TogglePause());
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("打开", null, (_, _) => ShowForm());
+        menu.Items.Add("配对手表…", null, (_, _) => { server.OpenPairing(); ShowForm(); });
+        menu.Items.Add(pause);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("退出", null, (_, _) => ExitThread());
+        icon = new() { Icon = Draw(Color.Gray), Text = "Pinch Remote", ContextMenuStrip = menu, Visible = true };
+        icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowForm(); };
+        refresh.Tick += (_, _) => Refresh();
+        refresh.Start();
+
+        // Keys must not stay down across a lock, sleep or sign-out.
+        SystemEvents.SessionSwitch += Interrupted;
+        SystemEvents.PowerModeChanged += Interrupted;
+        SystemEvents.SessionEnding += Interrupted;
+        radio.Start();
+        if (store.All.Count == 0) { server.OpenPairing(); ShowForm(); }
+    }
+
+    void Interrupted(object sender, EventArgs e) => engine.ReleaseAll();
+
+    void TogglePause()
+    {
+        engine.Paused = !engine.Paused;
+        Log.Add(engine.Paused ? "已暂停，所有按键已松开" : "继续控制");
+        Refresh();
+    }
+
+    void ShowForm()
+    {
+        if (form is null || form.IsDisposed) form = new(server, engine, store, radio, TogglePause);
+        form.Show();
+        form.Activate();
+    }
+
+    void Refresh()
+    {
+        var state = engine.Paused ? "已暂停" : server.ConnectedName is { } n ? $"已连接 {n}" : radio.Status;
+        if (state == shown) return;
+        shown = state;
+        pause.Checked = engine.Paused;
+        var old = icon.Icon;
+        icon.Icon = Draw(engine.Paused ? Color.Firebrick : server.ConnectedName is null ? Color.Gray : Color.Orange);
+        old?.Dispose();
+        icon.Text = $"Pinch Remote：{state}"[..Math.Min(60, 13 + state.Length)];
+    }
+
+    static Icon Draw(Color light)
+    {
+        using var b = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(b))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var body = new SolidBrush(Color.FromArgb(40, 40, 42));
+            using var rim = new Pen(Color.FromArgb(150, 150, 150), 2);
+            using var led = new SolidBrush(light);
+            g.FillEllipse(body, 2, 2, 28, 28);
+            g.DrawEllipse(rim, 2, 2, 28, 28);
+            g.FillEllipse(led, 10, 10, 12, 12);
+        }
+        var handle = b.GetHicon();
+        using var borrowed = Icon.FromHandle(handle);
+        var own = (Icon)borrowed.Clone();
+        DestroyIcon(handle);
+        return own;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+
+    protected override void ExitThreadCore()
+    {
+        refresh.Stop();
+        SystemEvents.SessionSwitch -= Interrupted;
+        SystemEvents.PowerModeChanged -= Interrupted;
+        SystemEvents.SessionEnding -= Interrupted;
+        engine.Paused = true;
+        radio.Dispose();
+        tick.Dispose();
+        pad.Dispose();
+        guard.Dispose();
+        icon.Visible = false;
+        icon.Dispose();
+        base.ExitThreadCore();
+    }
+}

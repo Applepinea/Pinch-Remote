@@ -1,7 +1,7 @@
 name: Apple apps
 on:
   push:
-    paths: ["apple/**", ".github/workflows/apple.yml"]
+    paths: ["apple/**", "docs/vectors.txt", ".github/workflows/apple.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,10 +14,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Test the pinch detector
+      - name: Test recognition and protocol
         run: |
-          swiftc apple/Watch/PinchDetector.swift apple/Tests/main.swift -o /tmp/detector-tests
+          swiftc apple/Watch/PinchDetector.swift apple/Tests/detector/main.swift -o /tmp/detector-tests
           /tmp/detector-tests
+          swiftc apple/Watch/Wire.swift apple/Watch/Keys.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests
+          /tmp/protocol-tests docs/vectors.txt
       - run: brew install xcodegen
       - name: Build unsigned apps
         working-directory: apple

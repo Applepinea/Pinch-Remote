@@ -271,6 +271,24 @@ public class CoreTests
         Assert.Empty(keys.Log);
     }
 
+    [Fact] public void Gamepad_is_announced_and_its_buttons_are_released_too()
+    {
+        var plugged = 0;
+        server.PadWanted += () => plugged++;
+        var w = Paired();
+        w.Send(FrameType.Pad);
+        w.Send(FrameType.State, 0x201);
+        Assert.Equal(1, plugged);
+        server.Closed("w");
+        Assert.Empty(keys.Down);
+    }
+
+    [Fact] public void Every_valid_key_has_a_name()
+    {
+        for (var k = 0; k <= ushort.MaxValue; k++)
+            if (KeyCodes.IsValid((ushort)k)) Assert.False(string.IsNullOrWhiteSpace(KeyCodes.Name((ushort)k)));
+    }
+
     [Fact] public void Replay_window_accepts_reordering_once()
     {
         var r = new ReplayWindow();
