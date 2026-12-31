@@ -1,3 +1,5 @@
+import Foundation
+
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
 func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
            spin: Double = 0.1, noise: Double = 0.001, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
@@ -40,4 +42,4 @@ let mixed = [(1.0, 0.3), (2.0, 0.3), (2.19, 0.3), (3.2, 0.3)]
 expect(count(.medium, .both, spikes: mixed, only: .single), 2, "both mode: singles")
 expect(count(.medium, .both, spikes: mixed, only: .double), 1, "both mode: double")
 expect(count(.medium, .both, spikes: [(1, 0.3), (1.19, 0.3)], only: .single), 0, "both mode: double is not split")
-if failed { fatalError("detector tests failed") }
+exit(failed ? 1 : 0)

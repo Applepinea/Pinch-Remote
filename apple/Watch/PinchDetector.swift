@@ -40,7 +40,7 @@ struct PinchDetector {
     private static let gap = 0.09...0.25
     private static let rebound = 0.36       // a weaker second spike is the hand settling
     private static let singleBefore = 0.8
-    private static let singleSpin = 1.1     // rad/s
+    private static let maxSpin = 1.1        // rad/s; a turning wrist is not a pinch
     private static let refractory = 0.6
     private static let history = 25         // samples needed before the first spike
     private static let lookahead = 32       // samples needed after it, at 100 Hz
@@ -104,7 +104,7 @@ struct PinchDetector {
         guard spike.time >= readyAt, isSpike(a), spike.jolt >= sensitivity.single.spike,
               median((a - 18)..<(a - 3)) <= sensitivity.single.quiet,
               peak((a - 25)..<(a - 3), \.jolt) <= Self.singleBefore * spike.jolt,
-              peak((a - 18)..<(a + 6), \.spin) <= Self.singleSpin
+              peak((a - 18)..<(a + 6), \.spin) <= Self.maxSpin
         else { return false }
         readyAt = spike.time + Self.refractory
         return true
@@ -117,7 +117,8 @@ struct PinchDetector {
         for b in (a + 8)..<(points.count - 5) {
             let gap = points[b].time - first.time
             guard Self.gap.contains(gap), isSpike(b),
-                  points[b].jolt >= Self.rebound * first.jolt else { continue }
+                  points[b].jolt >= Self.rebound * first.jolt,
+                  peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin else { continue }
             let s = score(a, b, gap)
             if best == nil || s > best!.score { best = (s, points[b].time) }
         }
