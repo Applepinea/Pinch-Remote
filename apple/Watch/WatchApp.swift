@@ -9,13 +9,10 @@ struct WatchApp: App {
     }
 }
 
-let amber = Color(red: 1, green: 0.66, blue: 0.2)
-let ink = Color(red: 0.95, green: 0.92, blue: 0.86)
-
 enum Route: Hashable {
-    case settings, pinch, haptic, pair
-    case slot(Controller.Slot)
-    case keys(Controller.Slot, Keys.Group)
+    case settings, pinch, haptic, gyro, crown, pair
+    case slot(Slot)
+    case keys(Slot, Keys.Group)
 }
 
 struct RootView: View {
@@ -27,14 +24,14 @@ struct RootView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if controller.status == .unpaired { WelcomeView { path = [.pair] } } else { RemoteView() }
+                if controller.status == .pairing { WelcomeView() } else { RemoteView() }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { path = [.settings] } label: {
-                        Image(systemName: "gearshape.fill").foregroundStyle(ink)
+                        Image(systemName: "gearshape.fill").foregroundStyle(Palette.shell)
                     }
-                    .tint(Color(white: 0.35))
+                    .tint(Palette.slate)
                     .accessibilityLabel("设置")
                 }
             }
@@ -43,6 +40,8 @@ struct RootView: View {
                 case .settings: SettingsView()
                 case .pinch: PinchView()
                 case .haptic: HapticView()
+                case .gyro: GyroView()
+                case .crown: CrownView()
                 case .pair: PairView(done: { path = [] })
                 case .slot(let s): SlotView(slot: s)
                 case .keys(let s, let g): KeysView(slot: s, group: g)
@@ -63,7 +62,7 @@ struct RootView: View {
         case "keyboard": return [.settings, .slot(.double), .keys(.double, .keyboard)]
         case "gamepad": return [.settings, .slot(.double), .keys(.double, .gamepad)]
         case "pinch": return [.settings, .pinch]
-        case "pair": return [.pair]
+        case "gyro": return [.settings, .gyro]
         default: break
         }
         #endif
@@ -71,15 +70,14 @@ struct RootView: View {
     }
 }
 
+/// No pairing yet: it happens by itself as soon as a PC that accepts it is near.
 struct WelcomeView: View {
-    let pair: () -> Void
-
     var body: some View {
         VStack(spacing: 10) {
-            Text("还没连接电脑").font(.headline).foregroundStyle(ink)
-            Text("先在电脑上打开 Pinch Remote").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button(action: pair) { Text("配对电脑").foregroundStyle(.black) }
-                .buttonStyle(.borderedProminent).tint(amber)
+            ProgressView().tint(Palette.lavender)
+            Text("正在找电脑").font(.headline).foregroundStyle(Palette.paper)
+            Text("打开电脑上的 Pinch Remote 就会自动连上").font(.footnote).foregroundStyle(Palette.shell.opacity(0.7))
+                .multilineTextAlignment(.center)
         }
     }
 }
@@ -89,17 +87,15 @@ struct WelcomeView: View {
 struct RemoteView: View {
     @EnvironmentObject private var controller: Controller
     @Environment(\.isLuminanceReduced) private var dim
+    @State private var crown = 500.0
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 5) {
-                Circle().fill(controller.status == .ready ? amber : Color(white: 0.35)).frame(width: 7, height: 7)
-                    .shadow(color: controller.status == .ready ? amber : .clear, radius: 3)
-                Text(statusText).font(.caption2).foregroundStyle(ink.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.7)
-            }
+            status
             if shows(.double) {
                 key(.double)
-                    .handGestureShortcut(.primaryAction, isEnabled: controller.systemDouble && controller.uses(.double))
+                    .handGestureShortcut(.primaryAction, isEnabled: controller.settings.systemDouble && controller.settings.uses(.double))
             }
             if shows(.single) {
                 // On its own it is the main key and takes the whole space.
@@ -113,11 +109,40 @@ struct RemoteView: View {
         .padding(.bottom, 6)
         .ignoresSafeArea(edges: .bottom)
         .opacity(dim ? 0.6 : 1)
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .digitalCrownRotation($crown, from: 0, through: 1000, by: 1, sensitivity: .low,
+                              isContinuous: true, isHapticFeedbackEnabled: controller.settings.crown != .off)
+        .onChange(of: crown) { old, new in
+            var turned = new.rounded() - old.rounded()
+            if abs(turned) > 500 { turned -= turned > 0 ? 1000 : -1000 }  // wrapped around
+            controller.scroll(Int(turned))
+        }
+        .onAppear { focused = true }
     }
 
-    private func shows(_ slot: Controller.Slot) -> Bool { controller.uses(slot) && controller.key(slot) != 0 }
+    private var status: some View {
+        HStack(spacing: 5) {
+            Circle().fill(controller.status == .ready ? Palette.lavender : Palette.slate).frame(width: 7, height: 7)
+            Text(statusText).font(.caption2).foregroundStyle(Palette.shell.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+            if controller.settings.gyro != .off {
+                // Tap to rest the pointer; tapping again also re-centres.
+                Button { controller.gyroPaused.toggle() } label: {
+                    Label(controller.gyroPaused ? "已停" : controller.settings.gyro.rawValue, systemImage: "gyroscope")
+                        .font(.caption2).lineLimit(1)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .foregroundStyle(controller.gyroPaused ? Palette.shell : Palette.night)
+                        .background(Capsule().fill(controller.gyroPaused ? Palette.slate : Palette.lavender))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
 
-    private func key(_ slot: Controller.Slot) -> some View {
+    private func shows(_ slot: Slot) -> Bool { controller.settings.uses(slot) && controller.settings[slot] != 0 }
+
+    private func key(_ slot: Slot) -> some View {
         let big = slot == .double || !shows(.double)
         return Button { controller.fire(slot) } label: {
             Group {
@@ -136,83 +161,99 @@ struct RemoteView: View {
             }
             .padding(.horizontal, 14)
         }
-        .buttonStyle(Keycap(lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22))
-        .accessibilityLabel("\(slot.rawValue)，\(Keys.name(controller.key(slot)))")
+        .buttonStyle(Keycap(slot: slot, lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22))
+        .accessibilityLabel("\(slot.rawValue)，\(Keys.name(controller.settings[slot]))")
     }
 
-    private func name(_ slot: Controller.Slot) -> some View {
-        Text(Keys.name(controller.key(slot))).lineLimit(1).minimumScaleFactor(0.5)
+    private func name(_ slot: Slot) -> some View {
+        Text(Keys.name(controller.settings[slot])).lineLimit(1).minimumScaleFactor(0.5)
     }
 
-    private func caption(_ slot: Controller.Slot) -> some View { Text(slot.rawValue).opacity(0.65).fixedSize() }
+    private func caption(_ slot: Slot) -> some View { Text(slot.rawValue).opacity(0.75).fixedSize() }
 
     private var statusText: String {
         switch controller.status {
         case .unavailable(let why): why
-        case .unpaired: "未配对"
-        case .searching: "正在找电脑…"
+        case .pairing, .searching: "正在找电脑…"
         case .connecting: "正在连接…"
         case .paused: "电脑已暂停"
         case .ready: "已连接"
-        case .pairSearching, .pairCode, .pairWaiting: "正在配对…"
         }
     }
 }
 
-/// A matte moulded key in a dark well. It sinks when used and its legend glows.
+/// Flat key: purple for the main one, lavender for the other. Turns light and sinks when used.
 struct Keycap: ButtonStyle {
+    let slot: Slot
     let lit: Bool, ready: Bool
     let radius: CGFloat
 
     func makeBody(configuration c: Configuration) -> some View {
-        let down = c.isPressed || lit
+        let down = (c.isPressed || lit) && ready
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let face = !ready ? Palette.slate : down ? Palette.paper : slot == .double ? Palette.purple : Palette.lavender
+        let text = !ready ? Palette.shell.opacity(0.5) : down ? Palette.purple : slot == .double ? Palette.paper : Palette.night
         return c.label
-            .foregroundStyle(down && ready ? amber : ink.opacity(ready ? 1 : 0.45))
-            .shadow(color: down && ready ? amber.opacity(0.9) : .clear, radius: 6)
+            .foregroundStyle(text)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                shape.fill(LinearGradient(colors: down ? [Color(white: 0.09), Color(white: 0.14)] : [Color(white: 0.25), Color(white: 0.13)],
-                                          startPoint: .top, endPoint: .bottom))
-                // Chamfer: light catches the top edge.
-                shape.strokeBorder(LinearGradient(colors: [Color(white: down ? 0.12 : 0.5), Color(white: down ? 0.25 : 0.1)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
-            }
-            .padding(.bottom, down ? 0 : 3)
-            .padding(.top, down ? 3 : 0)
-            .background(shape.fill(Color(white: 0.04)))
+            .background(shape.fill(face))
             .contentShape(shape)
-            .animation(.easeOut(duration: 0.08), value: down)
+            .scaleEffect(down ? 0.96 : 1)
     }
 }
 
 // MARK: Settings
 
+/// A list in the icon's colours.
+private struct Page<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List { content.listItemTint(Palette.slate) }
+            .navigationTitle(title)
+            .tint(Palette.lavender)
+    }
+}
+
+private struct Choice: View {
+    let title: String, chosen: Bool
+    init(_ title: String, chosen: Bool) { self.title = title; self.chosen = chosen }
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if chosen { Image(systemName: "checkmark").foregroundStyle(Palette.lavender) }
+        }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
+        let s = controller.settings
+        Page(title: "设置") {
             Section("按键映射") {
-                ForEach(Controller.Slot.allCases, id: \.self) { slot in
-                    row(slot.rawValue, Keys.name(controller.key(slot)), .slot(slot))
-                }
+                ForEach(Slot.allCases, id: \.self) { slot in row(slot.rawValue, Keys.name(s[slot]), .slot(slot)) }
             }
             Section {
-                row("捏合识别", controller.gesture.label, .pinch)
-                row("震动", controller.haptic.rawValue, .haptic)
-                NavigationLink("配对电脑", value: Route.pair)
+                row("陀螺仪", s.gyro.rawValue, .gyro)
+                row("表冠", s.crown.rawValue, .crown)
+                row("捏合识别", s.gesture.label, .pinch)
+                row("震动", s.haptic.rawValue, .haptic)
+                NavigationLink("换一台电脑", value: Route.pair)
             }
         }
-        .navigationTitle("设置")
     }
 
     private func row(_ title: String, _ value: String, _ route: Route) -> some View {
         NavigationLink(value: route) {
             HStack {
-                Text(title)
+                Text(title).fixedSize()
                 Spacer()
-                Text(value).foregroundStyle(amber).lineLimit(1).minimumScaleFactor(0.7)
+                Text(value).foregroundStyle(Palette.lavender).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -221,35 +262,21 @@ struct SettingsView: View {
 /// Keyboard, mouse or gamepad.
 struct SlotView: View {
     @EnvironmentObject private var controller: Controller
-    let slot: Controller.Slot
+    let slot: Slot
 
     var body: some View {
-        let code = controller.key(slot)
-        List {
+        let code = controller.settings[slot]
+        Page(title: slot.rawValue) {
             ForEach(Keys.Group.allCases, id: \.self) { group in
                 NavigationLink(value: Route.keys(slot, group)) {
                     HStack {
                         Text(group.rawValue)
                         Spacer()
-                        if Keys.group(code) == group { Text(Keys.name(code)).foregroundStyle(amber) }
+                        if Keys.group(code) == group { Text(Keys.name(code)).foregroundStyle(Palette.lavender) }
                     }
                 }
             }
-            Button { controller.setKey(slot, 0) } label: { Choice("不使用", chosen: code == 0) }
-        }
-        .navigationTitle(slot.rawValue)
-    }
-}
-
-struct Choice: View {
-    let title: String, chosen: Bool
-    init(_ title: String, chosen: Bool) { self.title = title; self.chosen = chosen }
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            if chosen { Image(systemName: "checkmark").foregroundStyle(amber) }
+            Button { controller.settings[slot] = 0 } label: { Choice("不使用", chosen: code == 0) }
         }
     }
 }
@@ -257,13 +284,13 @@ struct Choice: View {
 struct KeysView: View {
     @EnvironmentObject private var controller: Controller
     @Environment(\.dismiss) private var dismiss
-    let slot: Controller.Slot
+    let slot: Slot
     let group: Keys.Group
     @State private var expanded = false
 
     var body: some View {
-        let current = controller.key(slot)
-        List {
+        let current = controller.settings[slot]
+        Page(title: group.rawValue) {
             ForEach(Keys.common(group), id: \.code) { key in
                 Button { choose(key.code) } label: { Choice(key.name, chosen: key.code == current) }
             }
@@ -274,7 +301,7 @@ struct KeysView: View {
                         Spacer()
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.lavender)
                 }
             }
             if expanded {
@@ -285,8 +312,8 @@ struct KeysView: View {
                                 Button { choose(key.code) } label: {
                                     Text(key.name).font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
                                         .frame(maxWidth: .infinity, minHeight: 38)
-                                        .background(RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.2)))
-                                        .foregroundStyle(key.code == current ? amber : ink)
+                                        .background(RoundedRectangle(cornerRadius: 9).fill(key.code == current ? Palette.purple : Palette.slate))
+                                        .foregroundStyle(Palette.paper)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -297,14 +324,44 @@ struct KeysView: View {
                 }
             }
         }
-        .navigationTitle(group.rawValue)
         // A key that is already chosen must not be hidden behind "expand".
         .onAppear { expanded = Keys.group(current) == group && !Keys.common(group).contains { $0.code == current } }
     }
 
     private func choose(_ code: UInt16) {
-        controller.setKey(slot, code)
+        controller.settings[slot] = code
         dismiss()
+    }
+}
+
+struct GyroView: View {
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        Page(title: "陀螺仪") {
+            Section {
+                ForEach(Gyro.allCases, id: \.self) { g in
+                    Button { controller.settings.gyro = g } label: { Choice(g.rawValue, chosen: g == controller.settings.gyro) }
+                }
+            } footer: {
+                Text("转动手腕来控制。主界面可以随时点一下暂停，再点一下回到中心。")
+            }
+            if controller.settings.gyro != .off {
+                StepSlider(title: "速度", step: $controller.settings.gyroStep)
+            }
+        }
+    }
+}
+
+struct CrownView: View {
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        Page(title: "表冠") {
+            ForEach(Crown.allCases, id: \.self) { c in
+                Button { controller.settings.crown = c } label: { Choice(c.rawValue, chosen: c == controller.settings.crown) }
+            }
+        }
     }
 }
 
@@ -312,19 +369,18 @@ struct HapticView: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
+        Page(title: "震动") {
             Section {
                 ForEach(Haptic.allCases, id: \.self) { h in
                     Button {
-                        controller.haptic = h
+                        controller.settings.haptic = h
                         if let t = h.type { WKInterfaceDevice.current().play(t) }
-                    } label: { Choice(h.rawValue, chosen: h == controller.haptic) }
+                    } label: { Choice(h.rawValue, chosen: h == controller.settings.haptic) }
                 }
             } footer: {
                 Text("点一下就能感觉到。没有震动就是没发出去。")
             }
         }
-        .navigationTitle("震动")
     }
 }
 
@@ -332,52 +388,43 @@ struct PinchView: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
-        List {
-            Section("识别哪种") {
+        Page(title: "捏合识别") {
+            Section {
                 ForEach([PinchDetector.Gesture.both, .double, .single], id: \.self) { g in
-                    Button { controller.gesture = g } label: { Choice(g.label, chosen: g == controller.gesture) }
+                    Button { controller.settings.gesture = g } label: { Choice(g.label, chosen: g == controller.settings.gesture) }
                 }
             }
             Section {
-                if controller.uses(.double) { sensitivity(.double, $controller.doubleStep) }
-                if controller.uses(.single) { sensitivity(.single, $controller.singleStep) }
+                if controller.settings.uses(.double) { StepSlider(title: Slot.double.rawValue, step: $controller.settings.doubleStep) }
+                if controller.settings.uses(.single) { StepSlider(title: Slot.single.rawValue, step: $controller.settings.singleStep) }
             } header: {
                 Text("灵敏度")
             } footer: {
                 Text("越往右越灵敏，也越容易误触。")
             }
-            if controller.uses(.double) {
+            if controller.settings.uses(.double) {
                 Section {
-                    Toggle("用苹果官方双击", isOn: $controller.systemDouble).tint(amber)
+                    Toggle("用苹果官方双击", isOn: $controller.settings.systemDouble)
                 } footer: {
                     Text("更稳，但慢约 1 秒，只在亮屏时有效。")
                 }
             }
         }
-        .navigationTitle("捏合识别")
-    }
-
-    private func sensitivity(_ slot: Controller.Slot, _ step: Binding<Int>) -> some View {
-        let range = PinchDetector.Sensitivity.range, n = step.wrappedValue
-        return VStack(alignment: .leading) {
-            HStack {
-                Text(slot.rawValue)
-                Spacer()
-                Text(n == 0 ? "默认" : n > 0 ? "+\(n)" : "\(n)").foregroundStyle(amber)
-            }
-            Slider(value: Binding(get: { Double(step.wrappedValue) }, set: { step.wrappedValue = Int($0.rounded()) }),
-                   in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
-                .tint(amber)
-        }
     }
 }
 
-extension PinchDetector.Gesture {
-    var label: String {
-        switch self {
-        case .double: "捏两下"
-        case .single: "捏一下"
-        case .both: "两种都用"
+struct StepSlider: View {
+    let title: String
+    @Binding var step: Int
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(stepLabel(step)).foregroundStyle(Palette.lavender)
+            }
+            Slider(value: Binding(get: { Double(step) }, set: { step = Int($0.rounded()) }), in: -3...3, step: 1)
         }
     }
 }
@@ -388,42 +435,20 @@ struct PairView: View {
     let done: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                switch controller.status {
-                case .pairSearching:
-                    ProgressView()
-                    Text("在电脑的 Pinch Remote 里点“配对手表”").font(.footnote).multilineTextAlignment(.center)
-                case .pairCode(let code):
-                    Text("和电脑上的数字一样吗？").font(.footnote)
-                    Text("\(code.prefix(3)) \(code.suffix(3))").font(.system(size: 34, weight: .semibold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(amber)
-                    Button { controller.confirmPairing() } label: { Text("一样").foregroundStyle(.black) }
-                        .buttonStyle(.borderedProminent).tint(amber)
-                    Button("不一样") { controller.cancelPairing(); done() }
-                case .pairWaiting:
-                    ProgressView()
-                    Text("请在电脑上点“数字一致”").font(.footnote)
-                case .unavailable(let why):
-                    Text(why).font(.footnote)
-                case .ready where started:
-                    Image(systemName: "checkmark.circle.fill").font(.largeTitle).foregroundStyle(amber)
-                    Text("配对完成")
-                    Button("开始使用") { done() }
-                case .connecting where started:
-                    ProgressView()
-                default:
-                    Text("重新配对会替换现在的电脑。").font(.footnote).foregroundStyle(.secondary)
-                    Button { begin() } label: { Text("开始配对").foregroundStyle(.black) }
-                        .buttonStyle(.borderedProminent).tint(amber)
-                }
+        VStack(spacing: 10) {
+            if !started {
+                Text("在新电脑上打开 Pinch Remote，点“配对手表”").font(.footnote).multilineTextAlignment(.center)
+                Button { started = true; controller.startPairing() } label: { Text("开始找").foregroundStyle(Palette.paper) }
+                    .buttonStyle(.borderedProminent).tint(Palette.purple)
+            } else if controller.status == .ready {
+                Image(systemName: "checkmark.circle.fill").font(.largeTitle).foregroundStyle(Palette.lavender)
+                Button("连上了") { done() }
+            } else {
+                ProgressView().tint(Palette.lavender)
+                Text("正在找电脑…").font(.footnote)
             }
-            .frame(maxWidth: .infinity)
         }
-        .navigationTitle("配对电脑")
-        .onAppear { if controller.status == .unpaired { begin() } }
+        .navigationTitle("换一台电脑")
         .onDisappear { controller.cancelPairing() }
     }
-
-    private func begin() { started = true; controller.startPairing() }
 }

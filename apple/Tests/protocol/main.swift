@@ -10,13 +10,11 @@ let pair = Wire.pairKey(shared: bytes(1, 32), watchNonce: bytes(50, 16), pcNonce
 let session = Wire.sessionKey(pairKey: pair, pcNonce: bytes(90, 16), watchNonce: bytes(110, 16))
 let got = [
     hex(pair), hex(session),
-    hex(Wire.commitment(pcKey: bytes(0, 64), watchKey: bytes(64, 64), pcNonce: bytes(70, 16))),
-    Wire.code(watchKey: bytes(64, 64), pcKey: bytes(0, 64), watchNonce: bytes(50, 16), pcNonce: bytes(70, 16)),
     hex(Wire.proof(pair, "hello", bytes(90, 16), bytes(110, 16), bytes(5, 8))),
-    hex(Wire.seal(session, .state, seq: 258, keys: [0x11, 0x101]) ?? Data()),
+    hex(Wire.seal(session, .state, seq: 258, Wire.bytes(UInt16(0x11), 0x101)) ?? Data()),
 ]
 let want = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8).split(separator: "\n").map(String.init)
-for (i, name) in ["pair key", "session key", "commitment", "code", "proof", "sealed frame"].enumerated() {
+for (i, name) in ["pair key", "session key", "proof", "sealed frame"].enumerated() {
     check(want.indices.contains(i) && got[i] == want[i], "same as the PC: \(name)")
 }
 

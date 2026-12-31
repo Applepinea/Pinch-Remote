@@ -1,7 +1,7 @@
 #!/bin/bash
 # Screenshots of the watch app in the simulator. Run from apple/ after building into build/sim.
 set -euo pipefail
-app=$(find build/sim -name PinchRemoteWatch.app -maxdepth 3 | head -1)
+app=$(find build/sim -path "*watchsimulator/PinchRemoteWatch.app" -maxdepth 6 | head -1)
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="watchOS" and r["isAvailable"]][-1])')
 mkdir -p build/screens
 shoot() {
@@ -19,10 +19,23 @@ face() {
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
   xcrun simctl install "$udid" "$app"
   shoot "$size" "$udid" warmup -demo ready
-  for state in ready lit searching unpaired; do shoot "$size" "$udid" "main-$state" -demo $state; done
-  for page in settings slot keyboard gamepad pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
-  shoot "$size" "$udid" pair -demo code -page pair
+  for state in ready lit gyro searching pairing; do shoot "$size" "$udid" "main-$state" -demo $state; done
+  for page in settings slot keyboard gyro pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
 }
+phone() {
+  local app udid rt
+  app=$(find build/sim -path "*iphonesimulator/PinchRemote.app" -maxdepth 6 | head -1)
+  rt=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="iOS" and r["isAvailable"]][-1])')
+  udid=$(xcrun simctl create shot-phone com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$rt")
+  xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
+  xcrun simctl install "$udid" "$app"
+  for look in light dark; do
+    xcrun simctl ui "$udid" appearance $look
+    xcrun simctl launch "$udid" app.pinchremote >/dev/null; sleep 8
+    xcrun simctl io "$udid" screenshot "build/screens/phone-$look.png" >/dev/null 2>&1
+  done
+}
+phone & c=$!
 face 42mm & a=$!
 face 46mm & b=$!
-wait $a; wait $b
+wait $a; wait $b; wait $c

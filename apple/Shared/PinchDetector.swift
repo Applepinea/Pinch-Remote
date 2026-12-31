@@ -11,7 +11,7 @@ struct PinchDetector {
 
     /// Which pinches to listen for. With `both`, a single is reported only after the time
     /// for a second pinch has passed, about 0.3 s, so that a double is never split.
-    enum Gesture: String, CaseIterable { case double, single, both }
+    enum Gesture: String, CaseIterable, Codable { case double, single, both }
 
     /// Seven steps, -3 (fewest accidental triggers) to 3 (lightest pinches). 0 is the default.
     struct Sensitivity: Equatable {

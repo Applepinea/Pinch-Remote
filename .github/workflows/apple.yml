@@ -16,10 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test recognition and protocol
         run: |
-          swiftc apple/Watch/PinchDetector.swift apple/Tests/detector/main.swift -o /tmp/detector-tests
-          /tmp/detector-tests
-          swiftc apple/Watch/Wire.swift apple/Watch/Keys.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests
-          /tmp/protocol-tests docs/vectors.txt
+          swiftc apple/Shared/PinchDetector.swift apple/Tests/detector/main.swift -o /tmp/detector-tests & a=$!
+          swiftc apple/Watch/Wire.swift apple/Shared/Keys.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests & b=$!
+          swiftc apple/Watch/Aim.swift apple/Tests/aim/main.swift -o /tmp/aim-tests & c=$!
+          wait $a; wait $b; wait $c
+          /tmp/detector-tests; /tmp/aim-tests; /tmp/protocol-tests docs/vectors.txt
       - name: Install XcodeGen
         timeout-minutes: 3
         run: |
@@ -51,6 +52,9 @@ jobs:
           test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist")" = "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
           plutil -p "$watch/Info.plist"
           lipo -info "$app/PinchRemote"
+          # Both home screen icons must really be in there.
+          xcrun assetutil --info "$app/Assets.car" > build/icons.json
+          grep -c UIAppearanceDark build/icons.json
           lipo -info "$watch/PinchRemoteWatch"
           mkdir -p build/Payload
           cp -R "$app" build/Payload/
@@ -84,8 +88,9 @@ jobs:
           set -o pipefail
           mkdir -p build && xcodegen generate
           xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i watch
-          xcodebuild -project PinchRemote.xcodeproj -target PinchRemoteWatch -sdk watchsimulator \
-            -configuration Debug SYMROOT="$PWD/build/sim" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 build | tail -30
+          xcodebuild -project PinchRemote.xcodeproj -scheme PinchRemote -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build | tail -30
       - name: Take screenshots
         working-directory: apple
         run: bash Tests/screens.sh

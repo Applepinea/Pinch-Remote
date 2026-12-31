@@ -11,7 +11,7 @@ enum Wire {
 
     static let nonceSize = 16, publicKeySize = 64
 
-    enum Frame: UInt8 { case state = 1, tap = 2, pad = 3 }
+    enum Frame: UInt8 { case state = 1, tap = 2, pad = 3, move = 4, scroll = 5, stick = 6 }
     enum LinkState: UInt8 { case noSession = 0, ready = 1, paused = 2 }
 
     static func random(_ count: Int) -> Data {
@@ -32,25 +32,18 @@ enum Wire {
         derive(pairKey, salt: pcNonce + watchNonce, info: "pinch-remote session v1")
     }
 
-    static func commitment(pcKey: Data, watchKey: Data, pcNonce: Data) -> Data {
-        Data(SHA256.hash(data: pcKey + watchKey + pcNonce))
-    }
-
-    static func code(watchKey: Data, pcKey: Data, watchNonce: Data, pcNonce: Data) -> String {
-        let h = SHA256.hash(data: Data("code".utf8) + watchKey + pcKey + watchNonce + pcNonce)
-        let n = h.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } % 1_000_000
-        return String(format: "%06u", n)
-    }
-
     static func proof(_ key: Data, _ role: String, _ parts: Data...) -> Data {
         let message = parts.reduce(Data(role.utf8), +)
         return Data(HMAC<SHA256>.authenticationCode(for: message, using: SymmetricKey(data: key))).prefix(16)
     }
 
-    static func seal(_ key: Data, _ frame: Frame, seq: UInt32, keys: [UInt16]) -> Data? {
+    static func bytes<T: FixedWidthInteger>(_ values: T...) -> Data {
+        values.reduce(into: Data()) { d, v in withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+    }
+
+    static func seal(_ key: Data, _ frame: Frame, seq: UInt32, _ payload: Data) -> Data? {
         let counter = withUnsafeBytes(of: seq.littleEndian) { Data($0) }
         let header = Data([frame.rawValue]) + counter
-        let payload = keys.reduce(into: Data()) { d, k in d.append(UInt8(k & 0xFF)); d.append(UInt8(k >> 8)) }
         guard let nonce = try? AES.GCM.Nonce(data: Data(count: 8) + counter),
               let box = try? AES.GCM.seal(payload, using: SymmetricKey(data: key), nonce: nonce, authenticating: header)
         else { return nil }

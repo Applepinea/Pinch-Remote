@@ -27,6 +27,13 @@ sealed class TrayApp : ApplicationContext
             try { if (KeyCodes.IsPad(key)) pad.Set(key, down); else WindowsInput.Set(key, down); }
             catch (Exception e) { Log.Add($"{KeyCodes.Name(key)} 没有送达：{e.Message}"); }
         }
+
+        public void Move(int dx, int dy) => WindowsInput.Move(dx, dy);
+        public void Scroll(int delta) => WindowsInput.Scroll(delta);
+        public void Stick(int side, short x, short y)
+        {
+            try { pad.Stick(side, x, y); } catch (Exception e) { Log.Add($"摇杆没有送达：{e.Message}"); }
+        }
     }
 
     public TrayApp()

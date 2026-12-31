@@ -56,6 +56,16 @@ sealed class Gamepad : IDisposable
         }
     }
 
+    public void Stick(int side, short x, short y)
+    {
+        lock (gate)
+        {
+            if (pad is null && ((x, y) == (0, 0) || !Plug())) return;
+            pad!.SetAxisValue(side == 0 ? Xbox360Axis.LeftThumbX : Xbox360Axis.RightThumbX, x);
+            pad!.SetAxisValue(side == 0 ? Xbox360Axis.LeftThumbY : Xbox360Axis.RightThumbY, y);
+        }
+    }
+
     public void Dispose()
     {
         lock (gate)

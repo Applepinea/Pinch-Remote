@@ -5,25 +5,7 @@ import Foundation
 /// BLE central: finds the PC, pairs, and sends sealed commands. Everything runs on `queue`.
 final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     enum Status: Equatable {
-        case unavailable(String), unpaired, searching, connecting, ready, paused
-        /// Pairing: looking for a PC with pairing open, comparing digits, waiting for the PC.
-        case pairSearching, pairCode(String), pairWaiting
-
-        var isPairing: Bool {
-            switch self {
-            case .pairSearching, .pairCode, .pairWaiting: true
-            default: false
-            }
-        }
-    }
-
-    private struct Pairing {
-        let key = P256.KeyAgreement.PrivateKey()
-        let nonce = Wire.random(Wire.nonceSize)
-        let id = Wire.random(8)
-        var pcKey = Data(), commitment = Data(), shared = Data(), pairKey = Data()
-        var stage = Stage.idle
-        enum Stage { case idle, sentKey, sentNonce, comparing, confirmed }
+        case unavailable(String), pairing, searching, connecting, ready, paused
     }
 
     let queue: DispatchQueue
@@ -37,7 +19,9 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var pairChar: CBCharacteristic?
     private var commandChar: CBCharacteristic?
     private var record = PairStore.load()
-    private var pairing: Pairing?
+    /// Our half of a pairing in progress.
+    private var pairing: (key: P256.KeyAgreement.PrivateKey, nonce: Data, id: Data)?
+    private var rePairing = false
     private var sessionKey: Data?
     private var seq: UInt32 = 0
     private var outbox: [Data] = []
@@ -57,8 +41,6 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         super.init()
     }
 
-    var isPaired: Bool { record != nil }
-
     // MARK: Control
 
     func start() {
@@ -77,46 +59,46 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func stop() {
         wanted = false
         pairing = nil
+        rePairing = false
         timer?.cancel()
         timer = nil
         disconnect()
     }
 
+    /// Look for a PC that accepts a new watch. Happens by itself when there is no pairing yet.
     func startPairing() {
-        pairing = Pairing()
+        rePairing = true
         rejected = [:]
-        status = .pairSearching
-        if let p = peripheral, p.state == .connected, pairChar != nil { begin(p) } else { search() }
-    }
-
-    func cancelPairing() {
-        guard pairing != nil else { return }
-        pairing = nil
         disconnect()
         search()
     }
 
-    /// The wearer says the digits match.
-    func confirmPairing() {
-        guard let p = peripheral, let c = pairChar, var pair = pairing, pair.stage == .comparing else { return }
-        pair.stage = .confirmed
-        pairing = pair
-        status = .pairWaiting
-        let name = Data("Apple Watch".utf8)
-        p.writeValue(Data([3]) + Wire.proof(pair.pairKey, "watch", pair.id, name) + pair.id + name, for: c, type: .withResponse)
+    func cancelPairing() {
+        guard rePairing else { return }
+        rePairing = false
+        disconnect()
+        search()
     }
 
-    func tap(_ key: UInt16) { send(.tap, [key]) }
+    private var wantsPairing: Bool { record == nil || rePairing }
+
+    func tap(_ key: UInt16) { send(.tap, Wire.bytes(key)) }
+    func scroll(_ delta: Int16) { send(.scroll, Wire.bytes(delta)) }
+    func move(_ dx: Int16, _ dy: Int16) { send(.move, Wire.bytes(dx, dy)) }
+    func stick(_ side: UInt8, _ x: Int16, _ y: Int16) { send(.stick, Data([side]) + Wire.bytes(x, y)) }
 
     func setUsesPad(_ value: Bool) {
         usesPad = value
-        if value { send(.pad, []) }
+        if value { send(.pad, Data()) }
     }
 
-    private func send(_ frame: Wire.Frame, _ keys: [UInt16]) {
+    /// Streams wait for this, so that they never queue up behind a slow radio.
+    var isIdle: Bool { status == .ready && outbox.isEmpty && peripheral?.canSendWriteWithoutResponse == true }
+
+    private func send(_ frame: Wire.Frame, _ payload: Data) {
         guard let key = sessionKey, status == .ready else { return }
         seq += 1
-        guard let d = Wire.seal(key, frame, seq: seq, keys: keys) else { return }
+        guard let d = Wire.seal(key, frame, seq: seq, payload) else { return }
         if outbox.count >= 16 { outbox.removeFirst() }
         outbox.append(d)
         pump()
@@ -131,11 +113,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     /// Asks the PC how it is, which also notices a restarted PC program.
     private func beat() {
-        if let pair = pairing {
-            if pair.stage == .confirmed, let p = peripheral, let c = pairChar { p.readValue(for: c) }
-        } else if sessionKey != nil {
-            readLink()
-        }
+        if pairing == nil, sessionKey != nil { readLink() }
         if peripheral == nil { search() }
     }
 
@@ -149,12 +127,9 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     private func search() {
         guard wanted, let central, central.state == .poweredOn, peripheral == nil else { return }
-        if pairing == nil {
-            guard record != nil else { status = .unpaired; return }
-            status = .searching
-        }
+        status = wantsPairing ? .pairing : .searching
         let now = ProcessInfo.processInfo.systemUptime
-        rejected = rejected.filter { now - $0.value < (pairing == nil ? 10 : 3) }
+        rejected = rejected.filter { now - $0.value < (wantsPairing ? 3 : 10) }
         // Restarting the scan reports PCs again that were skipped before.
         central.stopScan()
         central.scanForPeripherals(withServices: [CBUUID(string: Wire.service)])
@@ -165,6 +140,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         pairChar = nil
         commandChar = nil
         sessionKey = nil
+        pairing = nil
         helloSent = false
         readStart = nil
         outbox = []
@@ -182,15 +158,16 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func reject() {
         if let p = peripheral { rejected[p.identifier] = ProcessInfo.processInfo.systemUptime }
         disconnect()
-        if pairing != nil { pairing = Pairing(); status = .pairSearching }
         // `beat` starts the next search.
     }
 
     /// Characteristics are known: pair or say hello.
     private func begin(_ p: CBPeripheral) {
-        if pairing != nil, let c = pairChar {
-            pairing!.stage = .sentKey
-            p.writeValue(Data([1]) + pairing!.key.publicKey.rawRepresentation, for: c, type: .withResponse)
+        if wantsPairing, let c = pairChar {
+            let mine = (key: P256.KeyAgreement.PrivateKey(), nonce: Wire.random(Wire.nonceSize), id: Wire.random(8))
+            pairing = mine
+            p.writeValue(Data([1]) + mine.key.publicKey.rawRepresentation + mine.nonce + mine.id + Data("Apple Watch".utf8),
+                         for: c, type: .withResponse)
         } else {
             helloSent = false
             sessionKey = nil
@@ -213,7 +190,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         c.stopScan()
         peripheral = p
         p.delegate = self
-        if pairing == nil { status = .connecting }
+        if !wantsPairing { status = .connecting }
         c.connect(p)
         queue.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, self.peripheral === p, self.linkChar == nil else { return }
@@ -234,7 +211,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         guard p === peripheral else { return }
         peripheral = nil
         forget()
-        if pairing != nil { pairing = Pairing(); status = .pairSearching } else { status = .searching }
+        status = .searching
         search()
     }
 
@@ -248,7 +225,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didModifyServices invalidated: [CBService]) {
         guard p === peripheral else { return }
         forget()
-        if pairing == nil { status = .connecting }
+        if !wantsPairing { status = .connecting }
         p.discoverServices([CBUUID(string: Wire.service)])
     }
 
@@ -294,12 +271,12 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             guard status != now else { return }
             outbox = []
             status = now
-            if usesPad { send(.pad, []) }
+            if usesPad { send(.pad, Data()) }
             return
         }
         // Turned away right after a hello: this PC does not know us.
         if helloSent { reject(); return }
-        guard let record, let c = linkChar else { disconnect(); status = .unpaired; return }
+        guard let record, let c = linkChar else { reject(); return }
         let pcNonce = d.dropFirst(), nonce = Wire.random(Wire.nonceSize)
         sessionKey = Wire.sessionKey(pairKey: record.key, pcNonce: Data(pcNonce), watchNonce: nonce)
         seq = 0
@@ -312,37 +289,18 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     private func gotPair(_ p: CBPeripheral, _ c: CBCharacteristic, _ d: Data) {
-        guard var pair = pairing, let kind = d.first, kind != 0xFF else { reject(); return }
-        switch (pair.stage, kind) {
-        case (.sentKey, 1) where d.count == 1 + Wire.publicKeySize + 32:
-            pair.pcKey = d.subdata(in: 1..<65)
-            pair.commitment = d.subdata(in: 65..<97)
-            guard let other = try? P256.KeyAgreement.PublicKey(rawRepresentation: pair.pcKey),
-                  let shared = try? pair.key.sharedSecretFromKeyAgreement(with: other) else { reject(); return }
-            pair.shared = shared.withUnsafeBytes { Data($0) }
-            pair.stage = .sentNonce
-            pairing = pair
-            p.writeValue(Data([2]) + pair.nonce, for: c, type: .withResponse)
-        case (.sentNonce, 2) where d.count == 1 + Wire.nonceSize:
-            let pcNonce = d.subdata(in: 1..<17), mine = pair.key.publicKey.rawRepresentation
-            guard Wire.commitment(pcKey: pair.pcKey, watchKey: mine, pcNonce: pcNonce) == pair.commitment else { reject(); return }
-            pair.pairKey = Wire.pairKey(shared: pair.shared, watchNonce: pair.nonce, pcNonce: pcNonce)
-            pair.stage = .comparing
-            pairing = pair
-            status = .pairCode(Wire.code(watchKey: mine, pcKey: pair.pcKey, watchNonce: pair.nonce, pcNonce: pcNonce))
-        case (.confirmed, 3) where d.count == 18:
-            guard d[1] == 1 else { return }  // the PC's user has not confirmed yet
-            guard d.subdata(in: 2..<18) == Wire.proof(pair.pairKey, "pc") else { reject(); return }
-            let made = PairStore.Record(id: pair.id, key: pair.pairKey)
-            pairing = nil
-            guard PairStore.save(made) else { disconnect(); status = .unavailable("配对没有存下来"); return }
-            record = made
-            status = .connecting
-            begin(p)
-        case (.confirmed, _):
-            return
-        default:
-            reject()
-        }
+        // Anything but a proper answer means this PC is not taking new watches.
+        guard let mine = pairing, d.count == 97, d[0] == 1,
+              let other = try? P256.KeyAgreement.PublicKey(rawRepresentation: d.subdata(in: 1..<65)),
+              let shared = try? mine.key.sharedSecretFromKeyAgreement(with: other) else { reject(); return }
+        let key = Wire.pairKey(shared: shared.withUnsafeBytes { Data($0) }, watchNonce: mine.nonce, pcNonce: d.subdata(in: 65..<81))
+        guard d.subdata(in: 81..<97) == Wire.proof(key, "pc", mine.id) else { reject(); return }
+        let made = PairStore.Record(id: mine.id, key: key)
+        guard PairStore.save(made) else { stop(); status = .unavailable("配对没有存下来"); return }
+        record = made
+        pairing = nil
+        rePairing = false
+        status = .connecting
+        begin(p)
     }
 }

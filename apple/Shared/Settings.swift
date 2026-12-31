@@ -1,0 +1,61 @@
+import Foundation
+
+enum Slot: String, CaseIterable, Hashable { case double = "捏两下", single = "捏一下" }
+
+/// What a sent key feels like. Which one is crisp depends on the wrist, so it can be tried.
+enum Haptic: String, CaseIterable, Codable { case crisp = "清脆", strong = "有力", double = "双响", off = "关" }
+
+/// What turning the wrist does.
+enum Gyro: String, CaseIterable, Codable { case off = "关", mouse = "鼠标", left = "左摇杆", right = "右摇杆" }
+
+enum Crown: String, CaseIterable, Codable { case wheel = "滚轮", reversed = "反向滚轮", off = "关" }
+
+/// Everything that can be configured. Edited on the watch or the iPhone; the newer one wins.
+struct Settings: Codable, Equatable {
+    /// Key codes; 0 is none.
+    var doubleKey: UInt16 = 0x0D
+    var singleKey: UInt16 = 0x20
+    var haptic = Haptic.crisp
+    var gesture = PinchDetector.Gesture.both
+    var singleStep = 0
+    var doubleStep = 0
+    /// Use the watchOS double tap while the screen is lit. It does not work while dimmed,
+    /// so our own recogniser always covers that.
+    var systemDouble = false
+    var gyro = Gyro.off
+    var gyroStep = 0
+    var crown = Crown.wheel
+    /// When it was last edited, seconds since 1970; 0 is never.
+    var edited = 0.0
+
+    subscript(_ slot: Slot) -> UInt16 {
+        get { slot == .single ? singleKey : doubleKey }
+        set { if slot == .single { singleKey = newValue } else { doubleKey = newValue } }
+    }
+
+    /// Whether this pinch is listened for at all.
+    func uses(_ slot: Slot) -> Bool { gesture == .both || gesture == (slot == .single ? .single : .double) }
+
+    var usesPad: Bool {
+        gyro == .left || gyro == .right || Slot.allCases.contains { Keys.group(self[$0]) == .gamepad }
+    }
+
+    static func load() -> Settings {
+        UserDefaults.standard.data(forKey: "settings").flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+    }
+
+    func save() { UserDefaults.standard.set(data, forKey: "settings") }
+    var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+}
+
+extension PinchDetector.Gesture {
+    var label: String {
+        switch self {
+        case .double: "只用捏两下"
+        case .single: "只用捏一下"
+        case .both: "两种都用"
+        }
+    }
+}
+
+func stepLabel(_ n: Int) -> String { n == 0 ? "默认" : n > 0 ? "+\(n)" : "\(n)" }

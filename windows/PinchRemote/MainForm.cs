@@ -13,8 +13,8 @@ sealed class MainForm : Form
     readonly InputEngine engine;
     readonly DeviceStore store;
     readonly Radio radio;
-    readonly Label status = Caption(15, Ink), keys = Caption(11, Amber), hint = Caption(10, Dim), code = Caption(34, Amber);
-    readonly Button pair, match, cancel, pause, forget;
+    readonly Label status = Caption(15, Ink), keys = Caption(11, Amber), hint = Caption(10, Dim);
+    readonly Button pair, cancel, pause, forget;
     readonly ListBox devices = new(), log = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
     int logVersion = -1;
@@ -37,7 +37,6 @@ sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         pair = Button("配对手表", (_, _) => server.OpenPairing());
-        match = Button("数字一致", (_, _) => server.ConfirmPairing());
         cancel = Button("取消配对", (_, _) => server.ClosePairing());
         pause = Button("暂停控制", (_, _) => togglePause());
         forget = Button("移除选中的手表", (_, _) =>
@@ -46,15 +45,13 @@ sealed class MainForm : Form
         });
         Place(status, 20, 16, 400, 32);
         Place(keys, 20, 50, 400, 24);
-        Place(code, 20, 80, 400, 60);
-        Place(hint, 20, 142, 400, 44);
-        Place(pair, 20, 192, 130, 36);
-        Place(match, 20, 192, 130, 36);
-        Place(cancel, 160, 192, 130, 36);
-        Place(pause, 300, 192, 120, 36);
-        Place(devices, 20, 244, 260, 64);
-        Place(forget, 290, 244, 130, 36);
-        Place(log, 20, 324, 400, 216);
+        Place(hint, 20, 80, 400, 28);
+        Place(pair, 20, 120, 130, 36);
+        Place(cancel, 20, 120, 130, 36);
+        Place(pause, 160, 120, 130, 36);
+        Place(devices, 20, 172, 260, 64);
+        Place(forget, 290, 172, 130, 36);
+        Place(log, 20, 252, 400, 288);
         foreach (var l in new[] { devices, log })
         {
             l.BackColor = Panel;
@@ -79,13 +76,8 @@ sealed class MainForm : Form
         var down = engine.Down;
         Set(keys, down.Length > 0 ? "按住：" + string.Join("、", down.Select(KeyCodes.Name)) : "没有按住的键");
         var open = server.PairingOpen;
-        var digits = server.PairingCode;
-        Set(code, digits is null ? "" : $"{digits[..3]} {digits[3..]}");
-        Set(hint, digits is not null ? "手表上的数字一样吗？手表和这里都要确认。"
-            : open ? "请在手表上打开 设置 → 配对电脑。" : store.All.Count == 0 ? "还没有配对的手表。" : "");
+        Set(hint, open ? "在手表上打开 Pinch Remote，会自动配对。" : store.All.Count == 0 ? "还没有配对的手表。" : "");
         pair.Visible = !open;
-        match.Visible = open;
-        match.Enabled = digits is not null;
         cancel.Visible = open;
         Set(pause, engine.Paused ? "继续控制" : "暂停控制");
 

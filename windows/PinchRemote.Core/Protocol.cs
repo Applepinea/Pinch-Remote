@@ -25,17 +25,6 @@ public static class Protocol
     public static byte[] SessionKey(byte[] pairKey, byte[] pcNonce, byte[] watchNonce) =>
         HKDF.DeriveKey(HashAlgorithmName.SHA256, pairKey, KeySize, Join(pcNonce, watchNonce), Label("pinch-remote session v1"));
 
-    /// The PC commits to its nonce before it sees the watch's, so neither side, nor anyone
-    /// in between, can steer the six digits the user compares.
-    public static byte[] Commitment(byte[] pcKey, byte[] watchKey, byte[] pcNonce) =>
-        SHA256.HashData(Join(pcKey, watchKey, pcNonce));
-
-    public static string Code(byte[] watchKey, byte[] pcKey, byte[] watchNonce, byte[] pcNonce)
-    {
-        var h = SHA256.HashData(Join(Label("code"), watchKey, pcKey, watchNonce, pcNonce));
-        return (BinaryPrimitives.ReadUInt32BigEndian(h) % 1_000_000).ToString("D6");
-    }
-
     public static byte[] Proof(byte[] key, string role, params byte[][] parts) =>
         HMACSHA256.HashData(key, Join([Label(role), .. parts]))[..TagSize];
 
@@ -79,6 +68,13 @@ public static class Protocol
         return d;
     }
 
+    public static short[] Shorts(byte[] d, int from = 0)
+    {
+        var v = new short[(d.Length - from) / 2];
+        for (var i = 0; i < v.Length; i++) v[i] = BinaryPrimitives.ReadInt16LittleEndian(d.AsSpan(from + i * 2));
+        return v;
+    }
+
     public static ushort[]? ParseKeys(byte[] d)
     {
         if (d.Length % 2 != 0 || d.Length > MaxHeld * 2) return null;
@@ -100,12 +96,18 @@ public enum FrameType : byte
     Tap = 2,
     /// The current mapping uses gamepad buttons, so plug the virtual pad in before it is needed.
     Pad = 3,
+    /// Relative pointer movement: dx, dy as signed 16-bit.
+    Move = 4,
+    /// Wheel movement, signed 16-bit, 120 per notch, up is positive.
+    Scroll = 5,
+    /// Stick position: side (0 left, 1 right), then x and y as signed 16-bit, up is positive.
+    Stick = 6,
 }
 
 public enum LinkState : byte { NoSession = 0, Ready = 1, Paused = 2 }
 
 /// Keyboard keys use Windows virtual-key codes; 0x0101-0x0105 are mouse buttons, 0x0106 and
-/// 0x0107 one wheel notch up and down, 0x0201-0x0210 gamepad buttons. Mirrored by apple/Watch/Keys.swift.
+/// 0x0107 one wheel notch up and down, 0x0201-0x0210 gamepad buttons. Mirrored by apple/Shared/Keys.swift.
 public static class KeyCodes
 {
     public const ushort MouseBase = 0x0100;

@@ -14,6 +14,8 @@ static class WindowsInput
         [FieldOffset(8)] public ushort Vk;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public uint KeyFlags;
+        [FieldOffset(8)] public int Dx;
+        [FieldOffset(12)] public int Dy;
         [FieldOffset(16)] public int MouseData;
         [FieldOffset(20)] public uint MouseFlags;
     }
@@ -28,7 +30,7 @@ static class WindowsInput
     {
         if (key is KeyCodes.WheelUp or KeyCodes.WheelDown)
         {
-            if (down) Send(new() { Type = 0, MouseFlags = 0x0800, MouseData = key == KeyCodes.WheelUp ? 120 : -120 });
+            if (down) Scroll(key == KeyCodes.WheelUp ? 120 : -120);
             return;
         }
         if (KeyCodes.IsMouse(key))
@@ -53,6 +55,9 @@ static class WindowsInput
             KeyFlags = (extended ? 1u : 0) | (down ? 0u : 2),
         });
     }
+
+    public static void Move(int dx, int dy) => Send(new() { Type = 0, MouseFlags = 0x0001, Dx = dx, Dy = dy });
+    public static void Scroll(int delta) => Send(new() { Type = 0, MouseFlags = 0x0800, MouseData = delta });
 
     static void Send(Input input)
     {

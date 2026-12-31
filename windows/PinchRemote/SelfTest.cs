@@ -38,6 +38,13 @@ static class SelfTest
                 Check("guard releases it when we die", !WindowsInput.IsDown(Shift));
             }
 
+            var before = Cursor.Position;
+            engine.Paused = false;
+            engine.Move(before.X > 100 ? -40 : 40, 0);
+            Thread.Sleep(50);
+            Check("pointer moves", Cursor.Position != before);
+            Cursor.Position = before;
+
             using (var pad = new Gamepad()) Check("virtual gamepad", pad.Plug());
 
             using var radio = new Radio(new(engine, new None(), () => 0));
@@ -50,7 +57,13 @@ static class SelfTest
         return failed;
     }
 
-    sealed class Keys : IInputSink { public void Set(ushort key, bool down) => WindowsInput.Set(key, down); }
+    sealed class Keys : IInputSink
+    {
+        public void Set(ushort key, bool down) => WindowsInput.Set(key, down);
+        public void Move(int dx, int dy) => WindowsInput.Move(dx, dy);
+        public void Scroll(int delta) => WindowsInput.Scroll(delta);
+        public void Stick(int side, short x, short y) { }
+    }
 
     sealed class None : IDeviceStore
     {
