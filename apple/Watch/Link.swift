@@ -12,6 +12,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     /// Called on `queue`.
     var onStatus: ((Status) -> Void)?
     var onRoundTrip: ((Double) -> Void)?
+    /// The PC is running a test and wants raw motion instead of input.
+    var onRecording: ((Bool) -> Void)?
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -110,6 +112,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func move(_ dx: Int16, _ dy: Int16) { send(.move, Wire.bytes(dx, dy)) }
     func stick(_ side: UInt8, _ x: Int16, _ y: Int16) { send(.stick, Data([side]) + Wire.bytes(x, y)) }
 
+    func motion(_ sample: Data) { send(.motion, sample) }
+
     func setUsesPad(_ value: Bool) {
         usesPad = value
         if value { send(.pad, Data()) }
@@ -123,7 +127,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         guard let key = sessionKey, status == .ready else { return }
         seq += 1
         guard let d = Wire.seal(key, frame, seq: seq, payload) else { return }
-        if outbox.count >= 16 { outbox.removeFirst() }
+        if outbox.count >= (frame == .motion ? 100 : 16) { outbox.removeFirst() }
         outbox.append(d)
         pump()
     }
@@ -183,6 +187,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         helloSent = false
         readStart = nil
         outbox = []
+        onRecording?(false)
     }
 
     private func disconnect() {
@@ -308,6 +313,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         if state != .noSession, sessionKey != nil {
             let now: Status = state == .paused ? .paused : .ready
             learnHost(d)
+            onRecording?(d.count >= 24 && d[23] == 1)
             guard status != now else { return }
             outbox = []
             status = now

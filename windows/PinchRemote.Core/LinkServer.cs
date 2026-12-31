@@ -41,6 +41,15 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// IPv4 address and port (6 bytes) for the Wi-Fi fallback, or zeros while it is off.
     public Func<byte[]> WifiAddress { get; init; } = () => new byte[6];
 
+    /// While a test runs the watch sends raw motion, and nothing it sends reaches Windows.
+    public event Action<byte[]>? Sampled;
+    volatile bool recording;
+    public bool Recording
+    {
+        get => recording;
+        set { lock (gate) { recording = value; engine.ReleaseAll(); } }
+    }
+
     public string? ConnectedName { get { lock (gate) return session?.Device.Name; } }
     public bool PairingOpen { get { lock (gate) return nowMs() < pairingUntil; } }
     public void OpenPairing() { lock (gate) { paired = null; pairingUntil = nowMs() + PairingWindowMs; } Changed?.Invoke(); }
@@ -69,14 +78,14 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
 
     void EndSession() { session = null; engine.ReleaseAll(); }
 
-    // Link: read gives [state][nonce][wifi address]; write takes a hello that proves the pairing key.
+    // Link: read gives [state][nonce][wifi address][recording]; write takes a hello that proves the pairing key.
 
     public byte[] ReadLink(string central)
     {
         lock (gate)
         {
-            var state = session?.Central != central ? LinkState.NoSession : engine.Paused ? LinkState.Paused : LinkState.Ready;
-            return [(byte)state, .. nonce, .. WifiAddress()];
+            var state = session?.Central != central ? LinkState.NoSession : engine.Paused && !recording ? LinkState.Paused : LinkState.Ready;
+            return [(byte)state, .. nonce, .. WifiAddress(), (byte)(recording ? 1 : 0)];
         }
     }
 
@@ -108,6 +117,8 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             if (session is not { } s || s.Central != central) return;
             if (Protocol.Open(s.Key, frame) is not { } f || !s.Replay.Accept(f.Seq)) return;
             var d = f.Payload;
+            if (f.Type == FrameType.Motion && d.Length == 22) after = () => Sampled?.Invoke(d);
+            else if (recording) return;
             switch (f.Type)
             {
                 case FrameType.State when f.Seq > s.LastState && Protocol.ParseKeys(d) is { } keys:

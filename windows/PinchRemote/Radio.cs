@@ -15,6 +15,18 @@ sealed class Radio(LinkServer server) : IDisposable
     // Held so that their handlers stay registered.
     readonly List<GattLocalCharacteristic> characteristics = [];
 
+    readonly Dictionary<string, FastLink> fast = [];
+    bool wantFast = true;
+
+    /// Windows lets the connection idle at 60 ms, which makes a pointer stutter.
+    public bool Fast
+    {
+        get => wantFast;
+        set { lock (gate) { wantFast = value; foreach (var f in fast.Values) f.Set(value); } }
+    }
+    /// Milliseconds between radio exchanges with the watch, or 0 if unknown.
+    public double Interval { get { lock (gate) return fast.Values.Select(f => f.Interval).FirstOrDefault(); } }
+
     public string Status { get; private set; } = "正在启动蓝牙…";
 
     public void Start() => _ = Task.Run(async () =>
@@ -99,20 +111,37 @@ sealed class Radio(LinkServer server) : IDisposable
         lock (gate)
         {
             if (!sessions.TryAdd(id, session)) return id;
+            _ = SpeedUp(id);
             session.SessionStatusChanged += (s, e) =>
             {
                 if (e.Status != GattSessionStatus.Closed) return;
-                lock (gate) sessions.Remove(id);
+                lock (gate) { sessions.Remove(id); if (fast.Remove(id, out var f)) f.Dispose(); }
                 server.Closed(id);
             };
         }
         return id;
     }
 
+    async Task SpeedUp(string id)
+    {
+        try
+        {
+            var device = await BluetoothLEDevice.FromIdAsync(id);
+            if (device is null) return;
+            var f = new FastLink(device);
+            lock (gate)
+            {
+                if (!sessions.ContainsKey(id) || !fast.TryAdd(id, f)) { f.Dispose(); return; }
+                f.Set(wantFast);
+            }
+        }
+        catch (Exception e) { Log.Add($"蓝牙提速没有成功：{e.Message}"); }
+    }
+
     void StopProvider()
     {
         string[] gone;
-        lock (gate) { gone = [.. sessions.Keys]; sessions.Clear(); }
+        lock (gate) { gone = [.. sessions.Keys]; sessions.Clear(); foreach (var f in fast.Values) f.Dispose(); fast.Clear(); }
         foreach (var id in gone) server.Closed(id);
         characteristics.Clear();
         try { provider?.StopAdvertising(); } catch (Exception e) { Log.Add($"停止蓝牙出错：{e.Message}"); }

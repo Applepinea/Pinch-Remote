@@ -53,6 +53,7 @@ sealed class MainForm : Form
         Place(Button("测试网页", (_, _) => openPage()), 300, 120, 120, 36);
         Place(devices, 20, 172, 260, 64);
         Place(forget, 290, 172, 130, 36);
+        Place(Button("测试录制", (_, _) => new TestForm(server, radio).Show()), 290, 210, 130, 30);
         var box = new CheckBox { Text = "Wi‑Fi 备用（蓝牙连不上时用，会允许局域网连接）", Checked = wifi, ForeColor = Ink, FlatStyle = FlatStyle.Flat };
         box.Click += (_, _) => box.Checked = setWifi(box.Checked);
         Place(box, 20, 244, 400, 28);

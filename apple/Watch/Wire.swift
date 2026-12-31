@@ -11,7 +11,7 @@ enum Wire {
 
     static let nonceSize = 16, publicKeySize = 64
 
-    enum Frame: UInt8 { case state = 1, tap = 2, pad = 3, move = 4, scroll = 5, stick = 6 }
+    enum Frame: UInt8 { case state = 1, tap = 2, pad = 3, move = 4, scroll = 5, stick = 6, motion = 7 }
     enum LinkState: UInt8 { case noSession = 0, ready = 1, paused = 2 }
 
     static func random(_ count: Int) -> Data {

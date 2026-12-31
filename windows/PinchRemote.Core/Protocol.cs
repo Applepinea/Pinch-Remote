@@ -102,6 +102,8 @@ public enum FrameType : byte
     Scroll = 5,
     /// Stick position: side (0 left, 1 right), then x and y as signed 16-bit, up is positive.
     Stick = 6,
+    /// Test only: time (u32, 0.1 ms), acceleration, rotation, gravity (nine int16).
+    Motion = 7,
 }
 
 public enum LinkState : byte { NoSession = 0, Ready = 1, Paused = 2 }

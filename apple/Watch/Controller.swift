@@ -56,6 +56,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private var dim = false
     private var skipLitDouble = false
     private var deafUntil = 0.0
+    private var recording = false
 
     override init() {
         super.init()
@@ -70,6 +71,11 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         }
         #endif
         link.onStatus = { [weak self] s in DispatchQueue.main.async { self?.statusChanged(s) } }
+        link.onRecording = { [weak self] on in
+            guard let self, on != self.recording else { return }
+            self.recording = on
+            if !on { DispatchQueue.main.async { self.configure() } }
+        }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
             let old = self.settings
@@ -191,6 +197,14 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     private func feed(_ m: CMDeviceMotion) {
         let a = m.userAcceleration, w = m.rotationRate, g = m.gravity
+        if recording {
+            func short(_ v: Double, _ scale: Double) -> Int16 { Int16(max(-32767, min(32767, v * scale))) }
+            let ticks = UInt32(truncatingIfNeeded: Int64(m.timestamp * 10_000))
+            link.motion(Wire.bytes(ticks) + Wire.bytes(short(a.x, 4096), short(a.y, 4096), short(a.z, 4096),
+                                                       short(w.x, 1000), short(w.y, 1000), short(w.z, 1000),
+                                                       short(g.x, 16384), short(g.y, 16384), short(g.z, 16384)))
+            return
+        }
         if gyro != .off {
             aim.add(time: m.timestamp, rotation: .init(x: w.x, y: w.y, z: w.z),
                     gravity: .init(x: g.x, y: g.y, z: g.z), acceleration: .init(x: a.x, y: a.y, z: a.z))

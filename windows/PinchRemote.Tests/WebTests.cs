@@ -56,6 +56,22 @@ public sealed class WebTests : IDisposable
         Assert.Equal(new byte[6], web.Address());
     }
 
+    [Fact] public async Task A_recording_keeps_input_from_windows()
+    {
+        var w = await Connected();
+        byte[]? sample = null;
+        server.Sampled += d => sample = d;
+        server.Recording = true;
+        Assert.Equal(1, (await http.GetByteArrayAsync(At("link")))[23]);
+        await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Tap, 0x0D)));
+        Assert.Empty(keys.Log);
+        await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Motion, new ushort[11])));
+        Assert.Equal(22, sample?.Length);
+        server.Recording = false;
+        await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Tap, 0x0D)));
+        Assert.Contains((ushort)0x0D, keys.Down);
+    }
+
     [Fact] public async Task Strangers_get_nothing_over_wifi()
     {
         var w = await Connected();
