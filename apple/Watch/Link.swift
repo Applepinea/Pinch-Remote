@@ -32,8 +32,28 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var wanted = false
     /// PCs that turned us away, so that another one nearby gets its turn.
     private var rejected: [UUID: TimeInterval] = [:]
-    private var status = Status.searching {
-        didSet { if status != oldValue { onStatus?(status) } }
+    /// Bluetooth's own status. Wi-Fi may stand in for it.
+    private var status = Status.searching { didSet { publish() } }
+    private var published: Status?
+    private lazy var wifi: Wifi = {
+        let w = Wifi(queue: queue)
+        w.onChange = { [weak self] in
+            guard let self else { return }
+            self.publish()
+            if self.usesPad { self.send(.pad, Data()) }
+        }
+        return w
+    }()
+    private var offSince: TimeInterval?
+
+    private var byRadio: Bool { status == .ready || status == .paused }
+
+    private func publish() {
+        var now = status
+        if !byRadio, let w = wifi.state { now = w == .paused ? .paused : .ready }
+        guard now != published else { return }
+        published = now
+        onStatus?(now)
     }
 
     init(queue: DispatchQueue) {
@@ -53,10 +73,13 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             timer = t
         }
         if central == nil { central = CBCentralManager(delegate: self, queue: queue) } else { search() }
-        onStatus?(status)
+        published = nil
+        publish()
     }
 
     func stop() {
+        wifi.stop()
+        offSince = nil
         wanted = false
         pairing = nil
         rePairing = false
@@ -93,9 +116,10 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     /// Streams wait for this, so that they never queue up behind a slow radio.
-    var isIdle: Bool { status == .ready && outbox.isEmpty && peripheral?.canSendWriteWithoutResponse == true }
+    var isIdle: Bool { !byRadio && wifi.isIdle || status == .ready && outbox.isEmpty && peripheral?.canSendWriteWithoutResponse == true }
 
     private func send(_ frame: Wire.Frame, _ payload: Data) {
+        if !byRadio { wifi.send(frame, payload); return }
         guard let key = sessionKey, status == .ready else { return }
         seq += 1
         guard let d = Wire.seal(key, frame, seq: seq, payload) else { return }
@@ -115,6 +139,21 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func beat() {
         if pairing == nil, sessionKey != nil { readLink() }
         if peripheral == nil { search() }
+        // Give Bluetooth a few seconds first; it is faster, and it goes on trying meanwhile.
+        let now = ProcessInfo.processInfo.systemUptime
+        if byRadio || wantsPairing { offSince = nil; return }
+        if offSince == nil { offSince = now }
+        if let record, now - offSince! > 4 { wifi.beat(record) }
+    }
+
+    private func learnHost(_ d: Data) {
+        guard d.count >= 23, var r = record else { return }
+        let port = Int(d[21]) | Int(d[22]) << 8
+        let host = port == 0 ? nil : "\(d[17]).\(d[18]).\(d[19]).\(d[20]):\(port)"
+        guard host != r.host else { return }
+        r.host = host
+        record = r
+        _ = PairStore.save(r)
     }
 
     private func readLink() {
@@ -265,19 +304,21 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     // MARK: Sessions
 
     private func gotLink(_ p: CBPeripheral, _ d: Data) {
-        guard d.count == 1 + Wire.nonceSize, let state = Wire.LinkState(rawValue: d[0]) else { reject(); return }
+        guard d.count >= 1 + Wire.nonceSize, let state = Wire.LinkState(rawValue: d[0]) else { reject(); return }
         if state != .noSession, sessionKey != nil {
             let now: Status = state == .paused ? .paused : .ready
+            learnHost(d)
             guard status != now else { return }
             outbox = []
             status = now
+            wifi.stop()
             if usesPad { send(.pad, Data()) }
             return
         }
         // Turned away right after a hello: this PC does not know us.
         if helloSent { reject(); return }
         guard let record, let c = linkChar else { reject(); return }
-        let pcNonce = d.dropFirst(), nonce = Wire.random(Wire.nonceSize)
+        let pcNonce = d.subdata(in: 1..<17), nonce = Wire.random(Wire.nonceSize)
         sessionKey = Wire.sessionKey(pairKey: record.key, pcNonce: Data(pcNonce), watchNonce: nonce)
         seq = 0
         helloSent = true

@@ -7,6 +7,10 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- Portable parts of the Windows app. -->
+    <Compile Include="../PinchRemote/Web.cs;../PinchRemote/Log.cs;../PinchRemote/Activity.cs" />
+    <EmbeddedResource Include="../PinchRemote/index.html" LogicalName="index.html" />
     <None Include="../../docs/vectors.txt" Link="vectors.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../PinchRemote.Core/PinchRemote.Core.csproj" />
   </ItemGroup>

@@ -51,6 +51,9 @@ targets:
         WKBackgroundModes: [mindfulness]
         UIBackgroundModes: [bluetooth-central]
         NSBluetoothAlwaysUsageDescription: Connects directly to your PC to control it.
+        NSLocalNetworkUsageDescription: Controls your PC over Wi-Fi when Bluetooth cannot reach it.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSMotionUsageDescription: Reads wrist motion to detect pinches and steer the pointer.
 schemes:
   PinchRemote:

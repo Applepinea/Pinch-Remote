@@ -36,6 +36,14 @@ sealed class Watch(LinkServer server, string central = "w")
     public byte[] Id = RandomNumberGenerator.GetBytes(8), Key = [], Session = [];
     uint seq;
 
+    public byte[] HelloFor(byte[] link)
+    {
+        var n = RandomNumberGenerator.GetBytes(16);
+        Session = Protocol.SessionKey(Key, link[1..17], n);
+        seq = 0;
+        return [1, .. Id, .. n, .. Protocol.Proof(Key, "hello", link[1..17], n, Id)];
+    }
+
     public bool Pair()
     {
         var q = ecdh.ExportParameters(false).Q;
@@ -51,7 +59,7 @@ sealed class Watch(LinkServer server, string central = "w")
 
     public byte[] Hello()
     {
-        var pcNonce = server.ReadLink(central)[1..];
+        var pcNonce = server.ReadLink(central)[1..17];
         var n = RandomNumberGenerator.GetBytes(16);
         byte[] hello = [1, .. Id, .. n, .. Protocol.Proof(Key, "hello", pcNonce, n, Id)];
         server.WriteLink(central, hello);

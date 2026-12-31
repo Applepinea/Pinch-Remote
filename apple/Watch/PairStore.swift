@@ -3,7 +3,12 @@ import Foundation
 /// The one PC this watch controls. Kept in the app's own container, readable only after the
 /// watch has been unlocked, and never backed up.
 struct PairStore {
-    struct Record: Codable { var id: Data; var key: Data }
+    struct Record: Codable {
+        var id: Data
+        var key: Data
+        /// "address:port" for the Wi-Fi fallback, if the PC has it switched on.
+        var host: String?
+    }
 
     private static var url: URL {
         URL.applicationSupportDirectory.appending(path: "pair.json")

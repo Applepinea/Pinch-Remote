@@ -38,6 +38,9 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// Pointer (dx, dy) or, with dx 0 and true, the wheel.
     public event Action<int, int, bool>? Moved;
 
+    /// IPv4 address and port (6 bytes) for the Wi-Fi fallback, or zeros while it is off.
+    public Func<byte[]> WifiAddress { get; init; } = () => new byte[6];
+
     public string? ConnectedName { get { lock (gate) return session?.Device.Name; } }
     public bool PairingOpen { get { lock (gate) return nowMs() < pairingUntil; } }
     public void OpenPairing() { lock (gate) { paired = null; pairingUntil = nowMs() + PairingWindowMs; } Changed?.Invoke(); }
@@ -66,14 +69,14 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
 
     void EndSession() { session = null; engine.ReleaseAll(); }
 
-    // Link: read gives [state][nonce]; write takes a hello that proves the pairing key.
+    // Link: read gives [state][nonce][wifi address]; write takes a hello that proves the pairing key.
 
     public byte[] ReadLink(string central)
     {
         lock (gate)
         {
             var state = session?.Central != central ? LinkState.NoSession : engine.Paused ? LinkState.Paused : LinkState.Ready;
-            return [(byte)state, .. nonce];
+            return [(byte)state, .. nonce, .. WifiAddress()];
         }
     }
 

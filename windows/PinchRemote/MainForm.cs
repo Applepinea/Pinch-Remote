@@ -6,21 +6,22 @@ namespace PinchRemote;
 /// Status, pairing and a live log. Closing it leaves the tray program running.
 sealed class MainForm : Form
 {
-    static readonly Color Back = Color.FromArgb(28, 28, 30), Panel = Color.FromArgb(40, 40, 43),
-        Ink = Color.FromArgb(236, 230, 218), Dim = Color.FromArgb(150, 146, 138), Amber = Color.FromArgb(255, 168, 51);
+    static readonly Color Back = Color.FromArgb(28, 26, 39), Panel = Color.FromArgb(50, 47, 66),
+        Ink = Color.FromArgb(244, 241, 248), Dim = Color.FromArgb(170, 165, 189), Accent = Color.FromArgb(159, 140, 232);
 
     readonly LinkServer server;
     readonly InputEngine engine;
     readonly DeviceStore store;
     readonly Radio radio;
-    readonly Label status = Caption(15, Ink), keys = Caption(11, Amber), hint = Caption(10, Dim);
+    readonly Label status = Caption(15, Ink), keys = Caption(11, Accent), hint = Caption(10, Dim);
     readonly Button pair, cancel, pause, forget;
     readonly ListBox devices = new(), log = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
     int logVersion = -1;
     string deviceList = "";
 
-    public MainForm(LinkServer server, InputEngine engine, DeviceStore store, Radio radio, Action togglePause)
+    public MainForm(LinkServer server, InputEngine engine, DeviceStore store, Radio radio, Action togglePause,
+        Action openPage, bool wifi, Func<bool, bool> setWifi)
     {
         (this.server, this.engine, this.store, this.radio) = (server, engine, store, radio);
         SuspendLayout();
@@ -49,9 +50,13 @@ sealed class MainForm : Form
         Place(pair, 20, 120, 130, 36);
         Place(cancel, 20, 120, 130, 36);
         Place(pause, 160, 120, 130, 36);
+        Place(Button("测试网页", (_, _) => openPage()), 300, 120, 120, 36);
         Place(devices, 20, 172, 260, 64);
         Place(forget, 290, 172, 130, 36);
-        Place(log, 20, 252, 400, 288);
+        var box = new CheckBox { Text = "Wi‑Fi 备用（蓝牙连不上时用，会允许局域网连接）", Checked = wifi, ForeColor = Ink, FlatStyle = FlatStyle.Flat };
+        box.Click += (_, _) => box.Checked = setWifi(box.Checked);
+        Place(box, 20, 244, 400, 28);
+        Place(log, 20, 284, 400, 256);
         foreach (var l in new[] { devices, log })
         {
             l.BackColor = Panel;
@@ -103,7 +108,7 @@ sealed class MainForm : Form
     static Button Button(string text, EventHandler click)
     {
         var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = Panel, ForeColor = Ink };
-        b.FlatAppearance.BorderColor = Color.FromArgb(90, 90, 92);
+        b.FlatAppearance.BorderColor = Color.FromArgb(74, 70, 94);
         b.Click += click;
         return b;
     }

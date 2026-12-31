@@ -13,6 +13,8 @@ sealed class TrayApp : ApplicationContext
     readonly InputEngine engine;
     readonly LinkServer server;
     readonly Radio radio;
+    readonly Web web;
+    static readonly string wifiFlag = Path.Combine(Log.Folder, "wifi-on");
     readonly System.Threading.Timer tick;
     readonly NotifyIcon icon;
     readonly ToolStripMenuItem pause;
@@ -40,17 +42,26 @@ sealed class TrayApp : ApplicationContext
     {
         engine = new(new Sink(pad), () => Environment.TickCount64);
         engine.DownChanged += guard.Report;
-        server = new(engine, store, () => Environment.TickCount64);
+        LinkServer? made = null;
+        Activity? activity = null;
+        web = new(() => made!, () => activity!.Json());
+        server = made = new(engine, store, () => Environment.TickCount64) { WifiAddress = web.Address };
         server.Log += t => Log.Add(t);
         server.Tapped += k => Log.Add($"点按 {KeyCodes.Name(k)}", keep: false);
         server.PadWanted += () => pad.Plug();
         radio = new(server);
+        activity = new(server, engine, () => radio.Status);
+        server.Tapped += activity.Tap;
+        server.Moved += activity.Move;
         tick = new(_ => engine.Tick(), null, 10, 10);
+        web.StartPage();
+        web.Wifi = File.Exists(wifiFlag);
 
         pause = new("暂停控制", null, (_, _) => TogglePause());
         var menu = new ContextMenuStrip();
         menu.Items.Add("打开", null, (_, _) => ShowForm());
         menu.Items.Add("配对手表…", null, (_, _) => { server.OpenPairing(); ShowForm(); });
+        menu.Items.Add("状态和测试网页", null, (_, _) => OpenPage());
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => ExitThread());
@@ -78,19 +89,35 @@ sealed class TrayApp : ApplicationContext
 
     void ShowForm()
     {
-        if (form is null || form.IsDisposed) form = new(server, engine, store, radio, TogglePause);
+        if (form is null || form.IsDisposed) form = new(server, engine, store, radio, TogglePause, OpenPage, web.Wifi, SetWifi);
         form.Show();
         form.Activate();
     }
 
+    static void OpenPage() => System.Diagnostics.Process.Start(
+        new System.Diagnostics.ProcessStartInfo($"http://localhost:{Web.PagePort}/") { UseShellExecute = true });
+
+    bool SetWifi(bool on)
+    {
+        web.Wifi = on;
+        try
+        {
+            Directory.CreateDirectory(Log.Folder);
+            if (web.Wifi) File.WriteAllText(wifiFlag, ""); else File.Delete(wifiFlag);
+        }
+        catch (IOException e) { Log.Add($"Wi‑Fi 设置没有存下来：{e.Message}"); }
+        return web.Wifi;
+    }
+
     void Refresh()
     {
+        web.Tick();
         var state = engine.Paused ? "已暂停" : server.ConnectedName is { } n ? $"已连接 {n}" : radio.Status;
         if (state == shown) return;
         shown = state;
         pause.Checked = engine.Paused;
         var old = icon.Icon;
-        icon.Icon = Draw(engine.Paused ? Color.Firebrick : server.ConnectedName is null ? Color.Gray : Color.Orange);
+        icon.Icon = Draw(engine.Paused ? Color.Firebrick : server.ConnectedName is null ? Color.Gray : Color.FromArgb(159, 140, 232));
         old?.Dispose();
         icon.Text = $"Pinch Remote：{state}"[..Math.Min(60, 13 + state.Length)];
     }
@@ -125,6 +152,7 @@ sealed class TrayApp : ApplicationContext
         SystemEvents.SessionEnding -= Interrupted;
         engine.Paused = true;
         radio.Dispose();
+        web.Dispose();
         tick.Dispose();
         pad.Dispose();
         guard.Dispose();
