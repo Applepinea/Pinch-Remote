@@ -14,24 +14,22 @@ struct PhoneApp: App {
 final class PhoneModel: ObservableObject {
     @Published var settings = Settings.load() {
         didSet {
-            guard settings != oldValue else { return }
-            if !receiving {
-                settings.edited = Date().timeIntervalSince1970
-                sync.send(settings)
-            }
+            // Setting a published property in its own didSet runs didSet again.
+            guard !assigning, settings != oldValue else { return }
+            assign { settings.edited = Date().timeIntervalSince1970 }
             settings.save()
+            sync.send(settings)
         }
     }
     @Published var watch = "正在连接手表…"
-    private var receiving = false
+    private var assigning = false
     private let sync = Sync()
 
     init() {
         sync.onSettings = { [weak self] s in
             guard let self else { return }
-            self.receiving = true
-            self.settings = s
-            self.receiving = false
+            self.assign { self.settings = s }
+            s.save()
         }
         sync.onState = { [weak self] in
             let s = WCSession.default
@@ -40,6 +38,16 @@ final class PhoneModel: ObservableObject {
                 : s.isReachable ? "手表已打开，改动立刻生效" : "改动会在手表打开后生效"
         }
         sync.start(settings)
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.string(forKey: "demo") == "both" { settings.doubleKey = 0x0D }
+        #endif
+    }
+
+    /// Changes `settings` without counting it as an edit made here.
+    private func assign(_ change: () -> Void) {
+        assigning = true
+        change()
+        assigning = false
     }
 }
 
@@ -56,10 +64,12 @@ private enum Look {
 
 struct ConfigView: View {
     @EnvironmentObject private var model: PhoneModel
+    @State private var picking: Slot?
 
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     pad.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } footer: {
@@ -83,11 +93,13 @@ struct ConfigView: View {
                     Text("越灵敏越容易误触。官方双击更稳，但慢约 1 秒，只在亮屏时有效。")
                 }
                 Section { choices("震动", $model.settings.haptic) }
+                }
+                .listRowBackground(Look.card)
             }
-            .listRowBackground(Look.card)
             .scrollContentBackground(.hidden)
             .background(Look.back)
             .navigationTitle("Pinch Remote")
+            .navigationDestination(item: $picking) { KeyPicker(slot: $0) }
         }
         .foregroundStyle(Look.ink)
         .tint(Look.accent)
@@ -97,7 +109,7 @@ struct ConfigView: View {
     private var pad: some View {
         VStack(spacing: 10) {
             ForEach(Slot.allCases, id: \.self) { slot in
-                NavigationLink { KeyPicker(slot: slot) } label: {
+                Button { picking = slot } label: {
                     VStack(spacing: 2) {
                         Text(Keys.name(model.settings[slot])).font(.system(size: 36, weight: .semibold, design: .rounded))
                         Text(slot.rawValue).font(.subheadline).opacity(0.75)

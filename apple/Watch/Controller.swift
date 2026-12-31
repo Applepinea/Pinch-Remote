@@ -23,19 +23,16 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     @Published var gyroPaused = false { didSet { configure() } }
     @Published var settings = Settings.load() {
         didSet {
-            guard settings != oldValue else { return }
-            if !receiving {
-                settings.edited = Date().timeIntervalSince1970
-                sync.send(settings)
-            }
-            settings.save()
-            if settings.gyro != oldValue.gyro { gyroPaused = false }
-            configure()
+            // Setting a published property in its own didSet runs didSet again.
+            guard !assigning, settings != oldValue else { return }
+            assign { settings.edited = Date().timeIntervalSince1970 }
+            sync.send(settings)
+            settingsChanged(from: oldValue)
         }
     }
 
     private let sync = Sync()
-    private var receiving = false
+    private var assigning = false
     private let queue = DispatchQueue(label: "controller", qos: .userInteractive)
     private lazy var link = Link(queue: queue)
     private let motion = CMMotionManager()
@@ -75,9 +72,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         link.onStatus = { [weak self] s in DispatchQueue.main.async { self?.statusChanged(s) } }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
-            self.receiving = true
-            self.settings = s
-            self.receiving = false
+            let old = self.settings
+            self.assign { self.settings = s }
+            self.settingsChanged(from: old)
         }
         sync.start(settings)
     }
@@ -122,6 +119,19 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
             session = s
             s.start()
         }
+    }
+
+    /// Changes `settings` without counting it as an edit made here.
+    private func assign(_ change: () -> Void) {
+        assigning = true
+        change()
+        assigning = false
+    }
+
+    private func settingsChanged(from old: Settings) {
+        settings.save()
+        if settings.gyro != old.gyro { gyroPaused = false }
+        configure()
     }
 
     private func configure() {
