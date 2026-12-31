@@ -1,5 +1,6 @@
 #!/bin/bash
-# Screenshots of the watch app in the simulator. Run from apple/ after building into build/sim.
+# Screenshots in the simulator: `screens.sh watch` or `screens.sh phone`. Booting all of them on
+# one machine is too much for it. Run from apple/ after building into build/sim.
 set -euo pipefail
 app=$(find build/sim -path "*watchsimulator/PinchRemoteWatch.app" -maxdepth 6 | head -1)
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="watchOS" and r["isAvailable"]][-1])')
@@ -35,7 +36,7 @@ phone() {
     xcrun simctl io "$udid" screenshot "build/screens/phone-$look.png" >/dev/null 2>&1
   done
 }
-phone & c=$!
+if [ "$1" = phone ]; then phone; exit; fi
 face 42mm & a=$!
 face 46mm & b=$!
-wait $a; wait $b; wait $c
+wait $a; wait $b
