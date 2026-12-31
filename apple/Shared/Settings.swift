@@ -1,6 +1,6 @@
 import Foundation
 
-enum Slot: String, CaseIterable, Hashable { case double = "捏两下", single = "捏一下" }
+enum Slot: String, CaseIterable, Hashable { case single = "捏一下", double = "捏两下" }
 
 /// What a sent key feels like. Which one is crisp depends on the wrist, so it can be tried.
 enum Haptic: String, CaseIterable, Codable { case crisp = "清脆", strong = "有力", double = "双响", off = "关" }
@@ -13,7 +13,7 @@ enum Crown: String, CaseIterable, Codable { case wheel = "滚轮", reversed = "�
 /// Everything that can be configured. Edited on the watch or the iPhone; the newer one wins.
 struct Settings: Codable, Equatable {
     /// Key codes; 0 is none.
-    var doubleKey: UInt16 = 0x0D
+    var doubleKey: UInt16 = 0
     var singleKey: UInt16 = 0x20
     var haptic = Haptic.crisp
     var gesture = PinchDetector.Gesture.both
@@ -35,6 +35,13 @@ struct Settings: Codable, Equatable {
 
     /// Whether this pinch is listened for at all.
     func uses(_ slot: Slot) -> Bool { gesture == .both || gesture == (slot == .single ? .single : .double) }
+
+    /// What to listen for. If only one pinch has a key there is no need to tell them apart,
+    /// and a single is then reported at once instead of after waiting for a second one.
+    var listening: PinchDetector.Gesture {
+        guard gesture == .both else { return gesture }
+        return doubleKey == 0 ? .single : singleKey == 0 ? .double : .both
+    }
 
     var usesPad: Bool {
         gyro == .left || gyro == .right || Slot.allCases.contains { Keys.group(self[$0]) == .gamepad }

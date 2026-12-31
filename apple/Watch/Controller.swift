@@ -66,7 +66,8 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         // The simulator has no Bluetooth; screenshots ask for a state with `-demo ready`.
         if let demo = UserDefaults.standard.string(forKey: "demo") {
             status = demo == "searching" ? .searching : demo == "pairing" ? .pairing : .ready
-            if demo == "lit" { lit = .double }
+            if demo == "lit" { lit = .single }
+            if demo == "gyro" || demo == "both" { settings.doubleKey = 0x0D }
             if demo == "gyro" { settings.gyro = .mouse }
             return
         }
@@ -128,7 +129,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         let device = WKInterfaceDevice.current()
         let handFirst = (device.wristLocation == .left) == (device.crownOrientation == .right)
         queue.async {
-            self.detector = PinchDetector(gesture: s.gesture, single: .init(s.singleStep), double: .init(s.doubleStep))
+            self.detector = PinchDetector(gesture: s.listening, single: .init(s.singleStep), double: .init(s.doubleStep))
             self.skipLitDouble = s.systemDouble
             self.centerStick()
             self.aim.speed = s.gyroStep

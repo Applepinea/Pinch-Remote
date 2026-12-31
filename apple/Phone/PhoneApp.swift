@@ -99,13 +99,13 @@ struct ConfigView: View {
             ForEach(Slot.allCases, id: \.self) { slot in
                 NavigationLink { KeyPicker(slot: slot) } label: {
                     VStack(spacing: 2) {
-                        Text(Keys.name(model.settings[slot])).font(.system(size: slot == .double ? 44 : 28, weight: .semibold, design: .rounded))
+                        Text(Keys.name(model.settings[slot])).font(.system(size: 36, weight: .semibold, design: .rounded))
                         Text(slot.rawValue).font(.subheadline).opacity(0.75)
                     }
-                    .frame(maxWidth: .infinity, minHeight: slot == .double ? 150 : 84)
+                    .frame(maxWidth: .infinity, minHeight: 112)
                     .foregroundStyle(slot == .double ? Palette.paper : Palette.night)
                     .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(slot == .double ? Palette.purple : Palette.lavender))
-                    .opacity(model.settings.uses(slot) ? 1 : 0.35)
+                    .opacity(model.settings.uses(slot) && model.settings[slot] != 0 ? 1 : 0.45)
                 }
                 .buttonStyle(.plain)
             }

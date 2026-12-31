@@ -58,9 +58,9 @@ struct RootView: View {
         #if targetEnvironment(simulator)
         switch UserDefaults.standard.string(forKey: "page") {
         case "settings": return [.settings]
-        case "slot": return [.settings, .slot(.double)]
-        case "keyboard": return [.settings, .slot(.double), .keys(.double, .keyboard)]
-        case "gamepad": return [.settings, .slot(.double), .keys(.double, .gamepad)]
+        case "slot": return [.settings, .slot(.single)]
+        case "keyboard": return [.settings, .slot(.single), .keys(.single, .keyboard)]
+        case "gamepad": return [.settings, .slot(.single), .keys(.single, .gamepad)]
         case "pinch": return [.settings, .pinch]
         case "gyro": return [.settings, .gyro]
         default: break

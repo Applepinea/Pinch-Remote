@@ -19,7 +19,7 @@ face() {
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
   xcrun simctl install "$udid" "$app"
   shoot "$size" "$udid" warmup -demo ready
-  for state in ready lit gyro searching pairing; do shoot "$size" "$udid" "main-$state" -demo $state; done
+  for state in ready lit both gyro searching pairing; do shoot "$size" "$udid" "main-$state" -demo $state; done
   for page in settings slot keyboard gyro pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
 }
 phone() {
