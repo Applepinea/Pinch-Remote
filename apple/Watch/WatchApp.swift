@@ -144,7 +144,7 @@ struct RemoteView: View {
 
     private func key(_ slot: Slot) -> some View {
         let big = slot == .double || !shows(.double)
-        return Button { controller.fire(slot) } label: {
+        return Button { controller.activate(slot) } label: {
             Group {
                 if big {
                     VStack(spacing: 0) {
@@ -161,7 +161,9 @@ struct RemoteView: View {
             }
             .padding(.horizontal, 14)
         }
-        .buttonStyle(Keycap(slot: slot, lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22))
+        .buttonStyle(Keycap(slot: slot, lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22) {
+            if $0 { controller.press(slot) } else { controller.release() }
+        })
         .accessibilityLabel("\(slot.rawValue)，\(Keys.name(controller.settings[slot]))")
     }
 
@@ -187,6 +189,7 @@ struct Keycap: ButtonStyle {
     let slot: Slot
     let lit: Bool, ready: Bool
     let radius: CGFloat
+    let touched: (Bool) -> Void
 
     func makeBody(configuration c: Configuration) -> some View {
         let down = (c.isPressed || lit) && ready
@@ -199,6 +202,7 @@ struct Keycap: ButtonStyle {
             .background(shape.fill(face))
             .contentShape(shape)
             .scaleEffect(down ? 0.96 : 1)
+            .onChange(of: c.isPressed) { _, now in touched(now) }
     }
 }
 

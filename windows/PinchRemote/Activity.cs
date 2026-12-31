@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PinchRemote.Core;
 
 namespace PinchRemote;
@@ -16,10 +17,10 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio)
         Interlocked.Add(ref y, dy);
     }
 
-    public string Json()
+    public JsonObject State()
     {
         var (l, r) = (engine.Stick(0), engine.Stick(1));
-        return JsonSerializer.Serialize(new
+        return JsonSerializer.SerializeToNode(new
         {
             watch = server.ConnectedName,
             paused = engine.Paused,
@@ -29,6 +30,8 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio)
             taps, last, name = last == 0 ? "" : KeyCodes.Name((ushort)last),
             x, y, wheel,
             left = new[] { l.X, l.Y }, right = new[] { r.X, r.Y },
-        });
+        })!.AsObject();
     }
+
+    public string Json() => State().ToJsonString();
 }

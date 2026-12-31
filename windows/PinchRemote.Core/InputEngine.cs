@@ -14,11 +14,19 @@ public interface IInputSink
 public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
 {
     public const int LeaseMs = 1500, TapMs = 40;
+    /// One movement covers 10 ms. Starting a little late leaves room for a late lump.
+    const int MoveMs = 10, LeadMs = 25, Backlog = 12;
 
     readonly Lock gate = new();
     readonly HashSet<ushort> held = [];
     readonly Dictionary<ushort, long> taps = [];
     readonly (short X, short Y)[] sticks = new (short, short)[2];
+    /// Pointer movements still to be played; the radio delivers them in lumps.
+    readonly Queue<(double X, double Y)> moves = [];
+    readonly Dictionary<ushort, long> pressedAt = [];
+    double restX, restY;
+    long moveDue;
+    double[] map = [1, 0, 0, 1];
     long lastState, lastStick;
     bool paused;
 
@@ -39,11 +47,18 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         lock (gate)
         {
             if (paused) return;
-            lastState = nowMs();
-            foreach (var k in held.Except(want).ToArray()) { held.Remove(k); Up(k); }
+            var now = lastState = nowMs();
+            if (!held.SetEquals(want)) PlayAll();
+            foreach (var k in held.Except(want).ToArray())
+            {
+                held.Remove(k);
+                // Down and up can arrive together; programs need to see the key down.
+                if (now < pressedAt[k] + TapMs) taps[k] = pressedAt[k] + TapMs; else Up(k);
+            }
             foreach (var k in want)
             {
                 if (!held.Add(k)) continue;
+                pressedAt[k] = now;
                 if (!taps.Remove(k)) DownKey(k);
             }
         }
@@ -54,12 +69,42 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         lock (gate)
         {
             if (paused || held.Contains(key) || taps.ContainsKey(key)) return;
+            PlayAll();
             taps[key] = nowMs() + TapMs;
             DownKey(key);
         }
     }
 
-    public void Move(int dx, int dy) { lock (gate) if (!paused) sink.Move(dx, dy); }
+    /// Calibration: screen movement is this 2x2 matrix, row by row, times hand movement.
+    public double[] Map { get { lock (gate) return map; } set { lock (gate) map = value; } }
+
+    static (double X, double Y) Turn(double[] m, double x, double y) => (m[0] * x + m[1] * y, m[2] * x + m[3] * y);
+
+    /// Movements 10 ms apart, y down. `Tick` plays them at that pace.
+    public void Move(IReadOnlyList<(int X, int Y)> batch)
+    {
+        lock (gate)
+        {
+            if (paused) return;
+            if (moves.Count == 0) moveDue = Math.Max(moveDue, nowMs() + LeadMs);
+            foreach (var (x, y) in batch) moves.Enqueue(Turn(map, x, y));
+        }
+    }
+
+    public bool Moving { get { lock (gate) return moves.Count > 0; } }
+
+    void PlayAll() { while (moves.Count > 0) PlayOne(); Flush(); }
+    void PlayOne() { var (x, y) = moves.Dequeue(); restX += x; restY += y; }
+
+    void Flush()
+    {
+        int x = (int)restX, y = (int)restY;
+        if (x == 0 && y == 0) return;
+        restX -= x;
+        restY -= y;
+        sink.Move(x, y);
+    }
+
     public void Scroll(int delta) { lock (gate) if (!paused) sink.Scroll(delta); }
 
     public void SetStick(int side, short x, short y)
@@ -68,7 +113,10 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         {
             if (paused) return;
             lastStick = nowMs();
-            Place(side, x, y);
+            // The stick's y points up, the pointer's down.
+            var (tx, ty) = Turn(map, x, -y);
+            var far = Math.Max(1, Math.Sqrt(tx * tx + ty * ty) / short.MaxValue);
+            Place(side, (short)(tx / far), (short)(-ty / far));
         }
     }
 
@@ -88,6 +136,12 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         lock (gate)
         {
             var now = nowMs();
+            while (moves.Count > 0 && moveDue <= now)
+            {
+                PlayOne();
+                moveDue += moves.Count > Backlog ? MoveMs / 2 : MoveMs;
+            }
+            Flush();
             foreach (var (k, until) in taps.ToArray())
                 if (now >= until) { taps.Remove(k); Up(k); }
             if (held.Count > 0 && now - lastState > LeaseMs)
@@ -103,6 +157,7 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         var all = Snapshot();
         held.Clear();
         taps.Clear();
+        moves.Clear();
         foreach (var k in all) sink.Set(k, false);
         Center();
         if (all.Length > 0) DownChanged?.Invoke([]);

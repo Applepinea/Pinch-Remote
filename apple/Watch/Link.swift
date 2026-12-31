@@ -12,8 +12,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     /// Called on `queue`.
     var onStatus: ((Status) -> Void)?
     var onRoundTrip: ((Double) -> Void)?
-    /// The PC is running a test and wants raw motion instead of input.
-    var onRecording: ((Bool) -> Void)?
+    /// The PC is calibrating: it wants pointer movement whatever the settings are.
+    var onCalibrating: ((Bool) -> Void)?
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -109,10 +109,12 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     func tap(_ key: UInt16) { send(.tap, Wire.bytes(key)) }
     func scroll(_ delta: Int16) { send(.scroll, Wire.bytes(delta)) }
-    func move(_ dx: Int16, _ dy: Int16) { send(.move, Wire.bytes(dx, dy)) }
+    /// dx, dy pairs, one for every 10 ms.
+    func move(_ pairs: [Int16]) { send(.move, pairs.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     func stick(_ side: UInt8, _ x: Int16, _ y: Int16) { send(.stick, Data([side]) + Wire.bytes(x, y)) }
 
-    func motion(_ sample: Data) { send(.motion, sample) }
+    /// Keys held on the screen. Must be repeated, or the PC lets go.
+    func hold(_ keys: [UInt16]) { send(.state, keys.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
 
     func setUsesPad(_ value: Bool) {
         usesPad = value
@@ -127,7 +129,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         guard let key = sessionKey, status == .ready else { return }
         seq += 1
         guard let d = Wire.seal(key, frame, seq: seq, payload) else { return }
-        if outbox.count >= (frame == .motion ? 100 : 16) { outbox.removeFirst() }
+        if outbox.count >= 16 { outbox.removeFirst() }
         outbox.append(d)
         pump()
     }
@@ -187,7 +189,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         helloSent = false
         readStart = nil
         outbox = []
-        onRecording?(false)
+        onCalibrating?(false)
     }
 
     private func disconnect() {
@@ -313,7 +315,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         if state != .noSession, sessionKey != nil {
             let now: Status = state == .paused ? .paused : .ready
             learnHost(d)
-            onRecording?(d.count >= 24 && d[23] == 1)
+            onCalibrating?(d.count >= 24 && d[23] == 1)
             guard status != now else { return }
             outbox = []
             status = now

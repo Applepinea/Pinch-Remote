@@ -13,7 +13,14 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="index.html" LogicalName="index.html" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
     <ProjectReference Include="../PinchRemote.Core/PinchRemote.Core.csproj" />
   </ItemGroup>
+  <!-- The package also brings its WPF control, which needs assemblies this app does not have. -->
+  <Target Name="NoWpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
 </Project>

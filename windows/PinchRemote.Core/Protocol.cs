@@ -68,6 +68,16 @@ public static class Protocol
         return d;
     }
 
+    public const int MaxMoves = 24;
+
+    /// Pairs of dx, dy, one for every 10 ms.
+    public static (int X, int Y)[]? ParseMoves(byte[] d)
+    {
+        if (d.Length == 0 || d.Length % 4 != 0 || d.Length > MaxMoves * 4) return null;
+        var v = Shorts(d);
+        return [.. Enumerable.Range(0, v.Length / 2).Select(i => ((int)v[2 * i], (int)v[2 * i + 1]))];
+    }
+
     public static short[] Shorts(byte[] d, int from = 0)
     {
         var v = new short[(d.Length - from) / 2];
@@ -102,8 +112,6 @@ public enum FrameType : byte
     Scroll = 5,
     /// Stick position: side (0 left, 1 right), then x and y as signed 16-bit, up is positive.
     Stick = 6,
-    /// Test only: time (u32, 0.1 ms), acceleration, rotation, gravity (nine int16).
-    Motion = 7,
 }
 
 public enum LinkState : byte { NoSession = 0, Ready = 1, Paused = 2 }

@@ -257,11 +257,87 @@ public class CoreTests
         var w = Paired();
         w.Raw(FrameType.Move, 5, 0, 0xFE, 0xFF);
         w.Raw(FrameType.Scroll, 0x88, 0xFF);
+        Wait(60);
         Assert.Equal((5, -2, -120), (keys.X, keys.Y, keys.Wheel));
         engine.Paused = true;
         w.Raw(FrameType.Move, 5, 0, 0, 0);
         w.Raw(FrameType.Scroll, 120, 0);
+        Wait(60);
         Assert.Equal((5, -120), (keys.X, keys.Wheel));
+    }
+
+    [Fact] public void A_lump_of_movement_is_played_evenly()
+    {
+        engine.Move([(4, 0), (4, 0), (4, 0), (4, 0)]);
+        Assert.Equal(0, keys.X);
+        var seen = new List<int>();
+        for (var i = 0; i < 14; i++) { now += 5; engine.Tick(); seen.Add(keys.X); }
+        Assert.Equal([0, 0, 0, 0, 4, 4, 8, 8, 12, 12, 16, 16, 16, 16], seen);
+        Assert.False(engine.Moving);
+    }
+
+    [Fact] public void A_click_lands_where_the_pointer_was_going_and_a_pause_drops_the_rest()
+    {
+        engine.Move([(4, 0), (4, 0)]);
+        engine.Tap(0x0101);
+        Assert.Equal(8, keys.X);
+        engine.Move([(4, 0), (4, 0)]);
+        engine.Paused = true;
+        engine.Paused = false;
+        Wait(200);
+        Assert.Equal(8, keys.X);
+    }
+
+    [Fact] public void A_touch_shorter_than_a_tap_still_shows_the_key_down()
+    {
+        var w = Paired();
+        w.Send(FrameType.State, 0x0D);
+        w.Send(FrameType.State);
+        Assert.Contains((ushort)0x0D, keys.Down);
+        Wait(60);
+        Assert.Empty(keys.Down);
+    }
+
+    [Theory, InlineData(0, 1), InlineData(20, .7), InlineData(-35, 1.4)]
+    public void Calibration_undoes_how_the_hand_is_turned(double degrees, double vertical)
+    {
+        var c = new Calibrator(() => now);
+        var random = new Random(3);
+        var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+        while (c.State is var (phase, ms) && phase < Calibrator.Phase.Done)
+        {
+            var batch = new (int, int)[4];
+            for (var i = 0; i < 4; i++)
+            {
+                // The hand trails the dot by 200 ms.
+                var speed = 9 * Math.Cos(2 * Math.PI * (ms - 200 - 10 * (3 - i)) / Calibrator.PeriodMs);
+                var (x, y) = phase == Calibrator.Phase.Horizontal ? (speed, 0.0) : phase == Calibrator.Phase.Vertical ? (0.0, -speed * vertical) : (0.0, 0.0);
+                batch[i] = ((int)Math.Round(cos * x - sin * y + random.Next(-3, 4)), (int)Math.Round(sin * x + cos * y + random.Next(-3, 4)));
+            }
+            c.Add(batch);
+            now += 40;
+        }
+        Assert.Equal(Calibrator.Phase.Done, c.State.Phase);
+        engine.Map = c.Result!;
+        engine.Move([((int)(1000 * cos), (int)(1000 * sin))]);
+        Wait(100);
+        Assert.InRange(keys.X, 930, 1070);
+        Assert.InRange(keys.Y, -60, 60);
+        var before = (keys.X, keys.Y);
+        engine.Move([((int)(1000 * vertical * sin), (int)(-1000 * vertical * cos))]);
+        Wait(100);
+        Assert.InRange(keys.X - before.X, -70, 70);
+        Assert.InRange(keys.Y - before.Y, -1080, -920);
+    }
+
+    [Theory, InlineData(0), InlineData(12)]
+    public void Calibration_fails_when_the_dot_is_not_followed(int noise)
+    {
+        var c = new Calibrator(() => now);
+        var random = new Random(5);
+        while (c.State.Phase < Calibrator.Phase.Done) { c.Add([(random.Next(-noise, noise + 1), random.Next(-noise, noise + 1))]); now += 10; }
+        Assert.Equal(Calibrator.Phase.Failed, c.State.Phase);
+        Assert.Null(c.Result);
     }
 
     [Theory, InlineData("silence"), InlineData("pause"), InlineData("close")]

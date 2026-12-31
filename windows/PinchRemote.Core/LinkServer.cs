@@ -41,14 +41,14 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// IPv4 address and port (6 bytes) for the Wi-Fi fallback, or zeros while it is off.
     public Func<byte[]> WifiAddress { get; init; } = () => new byte[6];
 
-    /// While a test runs the watch sends raw motion, and nothing it sends reaches Windows.
-    public event Action<byte[]>? Sampled;
-    volatile bool recording;
-    public bool Recording
+    /// While set, the watch sends pointer movement whatever its settings are, all of it goes
+    /// here, and nothing reaches Windows.
+    public Action<IReadOnlyList<(int X, int Y)>>? Calibrating
     {
-        get => recording;
-        set { lock (gate) { recording = value; engine.ReleaseAll(); } }
+        get { lock (gate) return calibrating; }
+        set { lock (gate) { calibrating = value; engine.ReleaseAll(); } }
     }
+    Action<IReadOnlyList<(int X, int Y)>>? calibrating;
 
     public string? ConnectedName { get { lock (gate) return session?.Device.Name; } }
     public bool PairingOpen { get { lock (gate) return nowMs() < pairingUntil; } }
@@ -78,14 +78,14 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
 
     void EndSession() { session = null; engine.ReleaseAll(); }
 
-    // Link: read gives [state][nonce][wifi address][recording]; write takes a hello that proves the pairing key.
+    // Link: read gives [state][nonce][wifi address][calibrating]; write takes a hello that proves the pairing key.
 
     public byte[] ReadLink(string central)
     {
         lock (gate)
         {
-            var state = session?.Central != central ? LinkState.NoSession : engine.Paused && !recording ? LinkState.Paused : LinkState.Ready;
-            return [(byte)state, .. nonce, .. WifiAddress(), (byte)(recording ? 1 : 0)];
+            var state = session?.Central != central ? LinkState.NoSession : engine.Paused && calibrating is null ? LinkState.Paused : LinkState.Ready;
+            return [(byte)state, .. nonce, .. WifiAddress(), (byte)(calibrating is null ? 0 : 1)];
         }
     }
 
@@ -117,13 +117,18 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             if (session is not { } s || s.Central != central) return;
             if (Protocol.Open(s.Key, frame) is not { } f || !s.Replay.Accept(f.Seq)) return;
             var d = f.Payload;
-            if (f.Type == FrameType.Motion && d.Length == 22) after = () => Sampled?.Invoke(d);
-            else if (recording) return;
+            if (calibrating is { } sink)
+            {
+                if (f.Type == FrameType.Move && Protocol.ParseMoves(d) is { } hand) after = () => sink(hand);
+            }
+            else
             switch (f.Type)
             {
                 case FrameType.State when f.Seq > s.LastState && Protocol.ParseKeys(d) is { } keys:
                     s.LastState = f.Seq;
+                    var fresh = keys.Except(engine.Down).ToArray();
                     engine.SetHeld(keys);
+                    if (!engine.Paused) after = () => { foreach (var k in fresh) Tapped?.Invoke(k); };
                     break;
                 case FrameType.Tap when Protocol.ParseKeys(d) is [var key]:
                     engine.Tap(key);
@@ -132,10 +137,9 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
                 case FrameType.Pad when d.Length == 0:
                     after = () => PadWanted?.Invoke();
                     break;
-                case FrameType.Move when d.Length == 4:
-                    var m = Protocol.Shorts(d);
-                    engine.Move(m[0], m[1]);
-                    if (!engine.Paused) after = () => Moved?.Invoke(m[0], m[1], false);
+                case FrameType.Move when Protocol.ParseMoves(d) is { } m:
+                    engine.Move(m);
+                    if (!engine.Paused) after = () => Moved?.Invoke(m.Sum(p => p.X), m.Sum(p => p.Y), false);
                     break;
                 case FrameType.Scroll when d.Length == 2:
                     var w = Protocol.Shorts(d)[0];

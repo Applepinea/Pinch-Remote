@@ -15,7 +15,9 @@ sealed class TrayApp : ApplicationContext
     readonly Radio radio;
     readonly Web web;
     static readonly string wifiFlag = Path.Combine(Log.Folder, "wifi-on");
-    readonly System.Threading.Timer tick;
+    readonly Ticker tick;
+    readonly Activity activity;
+    readonly Pointing pointing;
     readonly NotifyIcon icon;
     readonly ToolStripMenuItem pause;
     readonly System.Windows.Forms.Timer refresh = new() { Interval = 200 };
@@ -40,20 +42,20 @@ sealed class TrayApp : ApplicationContext
 
     public TrayApp()
     {
-        engine = new(new Sink(pad), () => Environment.TickCount64);
+        engine = new(new Sink(pad), Ticker.Now);
         engine.DownChanged += guard.Report;
         LinkServer? made = null;
-        Activity? activity = null;
         web = new(() => made!, () => activity!.Json());
         server = made = new(engine, store, () => Environment.TickCount64) { WifiAddress = web.Address };
         server.Log += t => Log.Add(t);
-        server.Tapped += k => Log.Add($"点按 {KeyCodes.Name(k)}", keep: false);
+        pointing = new(engine, server);
+        server.Tapped += k => Log.Add($"按下 {KeyCodes.Name(k)}", keep: false);
         server.PadWanted += () => pad.Plug();
         radio = new(server);
         activity = new(server, engine, () => radio.Status);
         server.Tapped += activity.Tap;
         server.Moved += activity.Move;
-        tick = new(_ => engine.Tick(), null, 10, 10);
+        tick = new(engine);
         web.StartPage();
         web.Wifi = File.Exists(wifiFlag);
 
@@ -61,7 +63,7 @@ sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add("打开", null, (_, _) => ShowForm());
         menu.Items.Add("配对手表…", null, (_, _) => { server.OpenPairing(); ShowForm(); });
-        menu.Items.Add("状态和测试网页", null, (_, _) => OpenPage());
+        menu.Items.Add("在浏览器里看状态", null, (_, _) => OpenPage());
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => ExitThread());
@@ -89,7 +91,7 @@ sealed class TrayApp : ApplicationContext
 
     void ShowForm()
     {
-        if (form is null || form.IsDisposed) form = new(server, engine, store, radio, TogglePause, OpenPage, web.Wifi, SetWifi);
+        if (form is null || form.IsDisposed) form = new(new(server, engine, store, activity, pointing, TogglePause, OpenPage, () => web.Wifi, SetWifi));
         form.Show();
         form.Activate();
     }
@@ -97,7 +99,7 @@ sealed class TrayApp : ApplicationContext
     static void OpenPage() => System.Diagnostics.Process.Start(
         new System.Diagnostics.ProcessStartInfo($"http://localhost:{Web.PagePort}/") { UseShellExecute = true });
 
-    bool SetWifi(bool on)
+    void SetWifi(bool on)
     {
         web.Wifi = on;
         try
@@ -106,7 +108,6 @@ sealed class TrayApp : ApplicationContext
             if (web.Wifi) File.WriteAllText(wifiFlag, ""); else File.Delete(wifiFlag);
         }
         catch (IOException e) { Log.Add($"Wi‑Fi 设置没有存下来：{e.Message}"); }
-        return web.Wifi;
     }
 
     void Refresh()

@@ -34,6 +34,7 @@ struct PinchDetector {
     private static let singleFloor = 0.10
     private static let maxSpin = 1.1        // rad/s; a turning wrist is not a pinch
     private static let refractory = 0.6
+    private static let loneRefractory = 0.28
     private static let singleRefractory = 0.4
     private static let history = 25         // samples needed before the first spike
     private static let lookahead = 32       // samples needed after it, at 100 Hz
@@ -44,6 +45,7 @@ struct PinchDetector {
     private var points: [Point] = []
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
+    private var lastSingle = (time: -Double.infinity, jolt: 0.0)
 
     init(gesture: Gesture = .both, single: Sensitivity = Sensitivity(), double: Sensitivity = Sensitivity()) {
         self.gesture = gesture
@@ -104,9 +106,18 @@ struct PinchDetector {
             - 1.327 * log(median((a - 18)..<(a - 3)) + 0.003)
             - 0.262 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
             - 0.756 * log(spin + 0.05)
-        guard spin <= Self.maxSpin, score >= single.singleScore else { return false }
-        readyAt = spike.time + (gesture == .both ? Self.singleRefractory : Self.refractory)
+        guard spin <= Self.maxSpin && score >= single.singleScore || follows(a) else { return false }
+        lastSingle = (spike.time, spike.jolt)
+        readyAt = spike.time + (gesture == .both ? Self.singleRefractory : Self.loneRefractory)
         return true
+    }
+
+    /// Right after a pinch the wrist has not settled, so the next one cannot stand out from a
+    /// steady wrist. It counts if it is about as strong as the one before.
+    private func follows(_ a: Int) -> Bool {
+        gesture == .single && points[a].time - lastSingle.time < 0.8
+            && points[a].jolt >= max(0.15, 0.6 * lastSingle.jolt)
+            && peak((a - 6)..<(a + 6), \.spin) <= 1.5
     }
 
     private func strongerFollows(_ a: Int) -> Bool {

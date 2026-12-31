@@ -40,7 +40,7 @@ static class SelfTest
 
             var before = Cursor.Position;
             engine.Paused = false;
-            engine.Move(before.X > 100 ? -40 : 40, 0);
+            engine.Move([(before.X > 100 ? -40 : 40, 0)]);
             Thread.Sleep(50);
             Check("pointer moves", Cursor.Position != before);
             Cursor.Position = before;

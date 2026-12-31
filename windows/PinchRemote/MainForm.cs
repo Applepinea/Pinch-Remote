@@ -1,125 +1,108 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 using PinchRemote.Core;
 
 namespace PinchRemote;
 
-/// Status, pairing and a live log. Closing it leaves the tray program running.
+/// What the window can do besides showing the page. The page in a browser gets none of this.
+sealed record Controls(LinkServer Server, InputEngine Engine, DeviceStore Store, Activity Activity, Pointing Pointing,
+    Action TogglePause, Action OpenPage, Func<bool> Wifi, Action<bool> SetWifi);
+
+/// The page, in a window, with the controls switched on. Closing it leaves the tray program running.
 sealed class MainForm : Form
 {
-    static readonly Color Back = Color.FromArgb(28, 26, 39), Panel = Color.FromArgb(50, 47, 66),
-        Ink = Color.FromArgb(244, 241, 248), Dim = Color.FromArgb(170, 165, 189), Accent = Color.FromArgb(159, 140, 232);
+    readonly Controls app;
+    readonly WebView2 view = new() { Dock = DockStyle.Fill };
+    readonly System.Windows.Forms.Timer timer = new() { Interval = 30 };
+    string sent = "";
 
-    readonly LinkServer server;
-    readonly InputEngine engine;
-    readonly DeviceStore store;
-    readonly Radio radio;
-    readonly Label status = Caption(15, Ink), keys = Caption(11, Accent), hint = Caption(10, Dim);
-    readonly Button pair, cancel, pause, forget;
-    readonly ListBox devices = new(), log = new();
-    readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
-    int logVersion = -1;
-    string deviceList = "";
-
-    public MainForm(LinkServer server, InputEngine engine, DeviceStore store, Radio radio, Action togglePause,
-        Action openPage, bool wifi, Func<bool, bool> setWifi)
+    public MainForm(Controls app)
     {
-        (this.server, this.engine, this.store, this.radio) = (server, engine, store, radio);
-        SuspendLayout();
+        this.app = app;
         AutoScaleDimensions = new(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        base.Text = "Pinch Remote";
-        Font = new("Microsoft YaHei UI", 10);
-        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        BackColor = Back;
-        ForeColor = Ink;
-        ClientSize = new(440, 560);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
+        Text = "Pinch Remote";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        BackColor = view.DefaultBackgroundColor = Dark ? Color.FromArgb(28, 26, 39) : Color.FromArgb(227, 225, 234);
+        ClientSize = new(1180, 700);
+        MinimumSize = new(760, 520);
         StartPosition = FormStartPosition.CenterScreen;
-
-        pair = Button("配对手表", (_, _) => server.OpenPairing());
-        cancel = Button("取消配对", (_, _) => server.ClosePairing());
-        pause = Button("暂停控制", (_, _) => togglePause());
-        forget = Button("移除选中的手表", (_, _) =>
-        {
-            if (devices.SelectedItem is Item i) server.Forget(i.Device.Id);
-        });
-        Place(status, 20, 16, 400, 32);
-        Place(keys, 20, 50, 400, 24);
-        Place(hint, 20, 80, 400, 28);
-        Place(pair, 20, 120, 130, 36);
-        Place(cancel, 20, 120, 130, 36);
-        Place(pause, 160, 120, 130, 36);
-        Place(Button("测试网页", (_, _) => openPage()), 300, 120, 120, 36);
-        Place(devices, 20, 172, 260, 64);
-        Place(forget, 290, 172, 130, 36);
-        Place(Button("测试录制", (_, _) => new TestForm(server, radio).Show()), 290, 210, 130, 30);
-        var box = new CheckBox { Text = "Wi‑Fi 备用（蓝牙连不上时用，会允许局域网连接）", Checked = wifi, ForeColor = Ink, FlatStyle = FlatStyle.Flat };
-        box.Click += (_, _) => box.Checked = setWifi(box.Checked);
-        Place(box, 20, 244, 400, 28);
-        Place(log, 20, 284, 400, 256);
-        foreach (var l in new[] { devices, log })
-        {
-            l.BackColor = Panel;
-            l.ForeColor = Ink;
-            l.BorderStyle = BorderStyle.None;
-            l.IntegralHeight = false;
-        }
-        log.SelectionMode = SelectionMode.None;
-        ResumeLayout();
-        timer.Tick += (_, _) => Refill();
-        timer.Start();
-        FormClosed += (_, _) => timer.Dispose();
-        Refill();
+        Controls.Add(view);
+        Load += async (_, _) => await Open();
+        timer.Tick += (_, _) => Push();
+        FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); };
     }
 
-    sealed record Item(PairedDevice Device) { public override string ToString() => Device.Name; }
+    static bool Dark => Microsoft.Win32.Registry.GetValue(
+        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    void Refill()
+    async Task Open()
     {
-        var name = server.ConnectedName;
-        Set(status, engine.Paused ? "已暂停" : name is null ? radio.Status : $"已连接 {name}");
-        var down = engine.Down;
-        Set(keys, down.Length > 0 ? "按住：" + string.Join("、", down.Select(KeyCodes.Name)) : "没有按住的键");
-        var open = server.PairingOpen;
-        Set(hint, open ? "在手表上打开 Pinch Remote，会自动配对。" : store.All.Count == 0 ? "还没有配对的手表。" : "");
-        pair.Visible = !open;
-        cancel.Visible = open;
-        Set(pause, engine.Paused ? "继续控制" : "暂停控制");
-
-        var all = store.All;
-        var list = string.Join('|', all.Select(d => d.Id));
-        if (list != deviceList)
+        try
         {
-            deviceList = list;
-            devices.Items.Clear();
-            devices.Items.AddRange([.. all.Select(d => new Item(d))]);
+            await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Log.Folder, "window")));
+            var web = view.CoreWebView2;
+            web.Settings.AreDefaultContextMenusEnabled = web.Settings.AreDevToolsEnabled = web.Settings.IsStatusBarEnabled = false;
+            web.Settings.IsZoomControlEnabled = web.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            web.NewWindowRequested += (_, e) => e.Handled = true;
+            web.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith("data:text/html", StringComparison.Ordinal);
+            web.WebMessageReceived += (_, e) => Do(e.TryGetWebMessageAsString());
+            // A new page knows nothing yet.
+            web.NavigationCompleted += (_, _) => { sent = ""; timer.Start(); };
+            using var html = new StreamReader(typeof(MainForm).Assembly.GetManifestResourceStream("index.html")!);
+            view.NavigateToString(html.ReadToEnd());
         }
-        if (logVersion == Log.Version) return;
-        logVersion = Log.Version;
-        log.BeginUpdate();
-        log.Items.Clear();
-        log.Items.AddRange([.. Log.Recent()]);
-        log.EndUpdate();
+        catch (Exception e)
+        {
+            if (IsDisposed) return;
+            Log.Add($"窗口没有打开：{e.Message}");
+            Controls.Clear();
+            Controls.Add(new Label
+            {
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new("Microsoft YaHei UI", 12),
+                Text = "这台电脑缺少 WebView2，窗口显示不了。\n遥控功能不受影响，暂停和配对请用右下角的托盘菜单。",
+            });
+        }
     }
 
-    static void Set(Control c, string text) { if (c.Text != text) c.Text = text; }
-    static Label Caption(float size, Color color) => new() { Font = new("Microsoft YaHei UI", size), ForeColor = color, TextAlign = ContentAlignment.MiddleLeft };
-
-    static Button Button(string text, EventHandler click)
+    void Push()
     {
-        var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = Panel, ForeColor = Ink };
-        b.FlatAppearance.BorderColor = Color.FromArgb(74, 70, 94);
-        b.Click += click;
-        return b;
+        var s = app.Activity.State();
+        s["devices"] = JsonSerializer.SerializeToNode(app.Store.All.Select(d => new { id = d.Id, name = d.Name }));
+        s["wifi"] = app.Wifi();
+        s["log"] = new JsonArray([.. Log.Recent().Take(60).Select(l => (JsonNode)l)]);
+        s["calib"] = JsonSerializer.SerializeToNode(app.Pointing.State());
+        var now = s.ToJsonString();
+        if (now == sent) return;
+        view.CoreWebView2.PostWebMessageAsJson(sent = now);
     }
 
-    void Place(Control c, int x, int y, int w, int h) { c.SetBounds(x, y, w, h); Controls.Add(c); }
+    void Do(string command)
+    {
+        var at = command.IndexOf(':');
+        var (verb, value) = at < 0 ? (command, "") : (command[..at], command[(at + 1)..]);
+        switch (verb)
+        {
+            case "pause": app.TogglePause(); break;
+            case "pair": app.Server.OpenPairing(); break;
+            case "unpair": app.Server.ClosePairing(); break;
+            case "forget": app.Server.Forget(value); break;
+            case "wifi": app.SetWifi(value == "1"); break;
+            case "page": app.OpenPage(); break;
+            case "calib-start": app.Pointing.Start(); break;
+            case "calib-stop": app.Pointing.Stop(); break;
+            case "calib-keep": app.Pointing.Keep(); break;
+            case "calib-clear": app.Pointing.Clear(); break;
+        }
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        var dark = 1;
+        var dark = Dark ? 1 : 0;
         _ = DwmSetWindowAttribute(Handle, 20, ref dark, 4);
     }
 

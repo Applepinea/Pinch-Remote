@@ -19,6 +19,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     @Published var status = Link.Status.searching
     /// The slot that fired last, for a moment, so the button can light up.
     @Published var lit: Slot?
+    /// Held down on the screen right now.
+    private var touch: (slot: Slot, code: UInt16, beat: Timer)?
+    private var touchedAt = 0.0
     /// The wearer can stop the pointer for a while without going into the settings.
     @Published var gyroPaused = false { didSet { configure() } }
     @Published var settings = Settings.load() {
@@ -56,7 +59,10 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private var dim = false
     private var skipLitDouble = false
     private var deafUntil = 0.0
-    private var recording = false
+    private var calibrating = false
+    /// Pointer movement not sent yet: dx, dy for every 10 ms.
+    private var moves: [Int16] = []
+    private var movesAt = 0.0
 
     override init() {
         super.init()
@@ -71,10 +77,12 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         }
         #endif
         link.onStatus = { [weak self] s in DispatchQueue.main.async { self?.statusChanged(s) } }
-        link.onRecording = { [weak self] on in
-            guard let self, on != self.recording else { return }
-            self.recording = on
-            if !on { DispatchQueue.main.async { self.configure() } }
+        link.onCalibrating = { [weak self] on in
+            guard let self, on != self.calibrating else { return }
+            self.centerStick()
+            self.calibrating = on
+            self.aim.recenter()
+            self.moves = []
         }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
@@ -91,6 +99,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         let before = phase
         phase = next
         if next == .background {
+            release()
             queue.async { self.link.stop() }
             session?.invalidate()
         } else if before == .background || !started {
@@ -106,6 +115,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     /// Pinches count only on the main screen, not while a setting is being changed.
     func setMainScreen(_ value: Bool) {
         onMainScreen = value
+        if !value { release() }
         update()
     }
 
@@ -159,11 +169,43 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private func statusChanged(_ s: Link.Status) {
         let before = status
         status = s
+        if s != .ready { release() }
         // Felt without looking: the pinches stop working, or work again.
         if (s == .ready) != (before == .ready), phase != .background { buzz(s == .ready ? .start : .stop) }
     }
 
     // MARK: Actions
+
+    /// A finger on the key holds it down until it lifts.
+    func press(_ slot: Slot) {
+        let code = settings[slot]
+        guard touch == nil, code != 0, status == .ready else { return }
+        touchedAt = ProcessInfo.processInfo.systemUptime
+        queue.async { self.link.hold([code]) }
+        let beat = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async { self.link.hold([code]) }
+        }
+        touch = (slot, code, beat)
+        if let h = settings.haptic.type { buzz(h) }
+        fades += 1
+        lit = slot
+    }
+
+    func release() {
+        guard let touch else { return }
+        touch.beat.invalidate()
+        self.touch = nil
+        touchedAt = ProcessInfo.processInfo.systemUptime
+        queue.async { self.link.hold([]) }
+        lit = nil
+    }
+
+    /// The button's own action also follows a touch, which has done its work already. It
+    /// comes alone from the system double tap and from VoiceOver.
+    func activate(_ slot: Slot) {
+        if ProcessInfo.processInfo.systemUptime - touchedAt > 0.3 { fire(slot) }
+    }
 
     func fire(_ slot: Slot) {
         let code = settings[slot]
@@ -197,19 +239,12 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     private func feed(_ m: CMDeviceMotion) {
         let a = m.userAcceleration, w = m.rotationRate, g = m.gravity
-        if recording {
-            func short(_ v: Double, _ scale: Double) -> Int16 { Int16(max(-32767, min(32767, v * scale))) }
-            let ticks = UInt32(truncatingIfNeeded: Int64(m.timestamp * 10_000))
-            link.motion(Wire.bytes(ticks) + Wire.bytes(short(a.x, 4096), short(a.y, 4096), short(a.z, 4096),
-                                                       short(w.x, 1000), short(w.y, 1000), short(w.z, 1000),
-                                                       short(g.x, 16384), short(g.y, 16384), short(g.z, 16384)))
-            return
-        }
-        if gyro != .off {
+        if gyro != .off || calibrating {
             aim.add(time: m.timestamp, rotation: .init(x: w.x, y: w.y, z: w.z),
                     gravity: .init(x: g.x, y: g.y, z: g.z), acceleration: .init(x: a.x, y: a.y, z: a.z))
             sendAim(m.timestamp)
         }
+        if calibrating { return }
         guard let found = detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: w.x, gy: w.y, gz: w.z),
               m.timestamp >= deafUntil else { return }
         // Still recognised, so that it cannot turn into singles, but the system reports it.
@@ -218,11 +253,16 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     }
 
     private func sendAim(_ now: Double) {
-        guard link.isIdle else { return }
-        if gyro == .mouse {
-            if let m = aim.takeMove() { link.move(m.dx, m.dy) }
+        if gyro == .mouse || calibrating {
+            if let m = aim.takeMove() { moves += [m.dx, m.dy] } else if !moves.isEmpty { moves += [0, 0] }
+            if moves.count > 40 { moves[2] &+= moves[0]; moves[3] &+= moves[1]; moves.removeFirst(2) }
+            guard !moves.isEmpty, now - movesAt > 0.018, link.isIdle else { return }
+            movesAt = now
+            link.move(moves)
+            moves = []
             return
         }
+        guard link.isIdle else { return }
         let s = aim.stick
         // The PC centres a stick it has not heard about for 1.5 s.
         let due = now - stickAt

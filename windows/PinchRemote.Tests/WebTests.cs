@@ -56,18 +56,18 @@ public sealed class WebTests : IDisposable
         Assert.Equal(new byte[6], web.Address());
     }
 
-    [Fact] public async Task A_recording_keeps_input_from_windows()
+    [Fact] public async Task Calibrating_keeps_input_from_windows()
     {
         var w = await Connected();
-        byte[]? sample = null;
-        server.Sampled += d => sample = d;
-        server.Recording = true;
+        IReadOnlyList<(int X, int Y)>? got = null;
+        server.Calibrating = m => got = m;
         Assert.Equal(1, (await http.GetByteArrayAsync(At("link")))[23]);
         await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Tap, 0x0D)));
+        await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Move, 5, 6, 7, 8)));
         Assert.Empty(keys.Log);
-        await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Motion, new ushort[11])));
-        Assert.Equal(22, sample?.Length);
-        server.Recording = false;
+        Assert.False(engine.Moving);
+        Assert.Equal([(5, 6), (7, 8)], got!);
+        server.Calibrating = null;
         await http.PostAsync(At("command"), new ByteArrayContent(w.Frame(FrameType.Tap, 0x0D)));
         Assert.Contains((ushort)0x0D, keys.Down);
     }
