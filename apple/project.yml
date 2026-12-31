@@ -19,6 +19,7 @@ targets:
       - target: PinchRemoteWatch
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote
         TARGETED_DEVICE_FAMILY: "1"
     info:
@@ -35,6 +36,7 @@ targets:
     sources: [Watch]
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote.watchkitapp
         TARGETED_DEVICE_FAMILY: "4"
     info:

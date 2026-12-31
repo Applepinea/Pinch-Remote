@@ -50,3 +50,27 @@ jobs:
           name: PinchRemote-ipa
           path: apple/build/PinchRemote.ipa
           if-no-files-found: error
+
+  # What the watch screens really look like, on the smallest and largest supported faces.
+  screens:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build for the simulator
+        working-directory: apple
+        run: |
+          set -o pipefail
+          mkdir -p build && xcodegen generate
+          xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i watch
+          xcodebuild -project PinchRemote.xcodeproj -target PinchRemoteWatch -sdk watchsimulator \
+            -configuration Debug SYMROOT="$PWD/build/sim" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 build | tail -30
+      - name: Take screenshots
+        working-directory: apple
+        run: bash Tests/screens.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: apple/build/screens

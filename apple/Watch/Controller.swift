@@ -2,19 +2,33 @@ import CoreMotion
 import SwiftUI
 import WatchKit
 
+/// What a sent key feels like. Which one is crisp depends on the wrist, so it can be tried.
+enum Haptic: String, CaseIterable {
+    case crisp = "清脆", strong = "有力", double = "双响", off = "关"
+
+    var type: WKHapticType? {
+        switch self {
+        case .crisp: .click
+        case .strong: .start
+        case .double: .directionUp
+        case .off: nil
+        }
+    }
+}
+
 /// Turns pinches and touches into keys. Published state lives on main, motion on `queue`.
 final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate {
-    enum Slot: String, CaseIterable, Hashable { case single = "单击", double = "双击" }
+    enum Slot: String, CaseIterable, Hashable { case double = "捏两下", single = "捏一下" }
 
     @Published var status = Link.Status.searching
-    @Published var held: Set<UInt16> = []
-    @Published var roundTrip: Double?
     /// The slot that fired last, for a moment, so the button can light up.
     @Published var lit: Slot?
     @Published var keepsAwake = false
 
-    @AppStorage("doubleKey") var doubleKey = KeyAction(0x0D) { didSet { mappingChanged() } }
-    @AppStorage("singleKey") var singleKey = KeyAction(0x11, toggle: true) { didSet { mappingChanged() } }
+    /// Key codes; 0 is none.
+    @AppStorage("doubleCode") var doubleKey = 0x0D { didSet { mappingChanged() } }
+    @AppStorage("singleCode") var singleKey = 0x20 { didSet { mappingChanged() } }
+    @AppStorage("haptic") var haptic = Haptic.crisp
     @AppStorage("gesture") var gesture = PinchDetector.Gesture.both { didSet { configure() } }
     @AppStorage("singleStep") var singleStep = 0 { didSet { configure() } }
     @AppStorage("doubleStep") var doubleStep = 0 { didSet { configure() } }
@@ -43,8 +57,15 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     override init() {
         super.init()
+        #if targetEnvironment(simulator)
+        // The simulator has no Bluetooth; screenshots ask for a state with `-demo ready`.
+        if let demo = UserDefaults.standard.string(forKey: "demo") {
+            status = demo == "ready" ? .ready : demo == "code" ? .pairCode("160411") : demo == "searching" ? .searching : .unpaired
+            if demo == "lit" { status = .ready; lit = .double }
+            return
+        }
+        #endif
         link.onStatus = { [weak self] s in DispatchQueue.main.async { self?.statusChanged(s) } }
-        link.onRoundTrip = { [weak self] ms in DispatchQueue.main.async { self?.roundTrip = ms } }
     }
 
     // MARK: Life cycle
@@ -53,7 +74,6 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         let before = phase
         phase = next
         if next == .background {
-            releaseAll()
             queue.async { self.link.stop() }
             session?.invalidate()
         } else if before == .background || !started {
@@ -71,7 +91,6 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     /// Pinches count only on the main screen, not while a setting is being changed.
     func setMainScreen(_ value: Bool) {
         onMainScreen = value
-        if !value { releaseAll() }
         update()
     }
 
@@ -99,58 +118,48 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     }
 
     private func mappingChanged() {
-        releaseAll()
-        let pad = [singleKey, doubleKey].contains { Keys.group($0.code) == .gamepad }
+        let pad = [singleKey, doubleKey].contains { Keys.group(UInt16($0)) == .gamepad }
         queue.async { self.link.setUsesPad(pad) }
     }
 
     private func statusChanged(_ s: Link.Status) {
         let before = status
         status = s
-        if s != .ready {
-            roundTrip = nil
-            // The PC has let go by itself; say so if something was held.
-            if !held.isEmpty { held = []; buzz(.failure) }
-        }
-        if s == .ready, before != .ready { buzz(.success) }
+        // Felt without looking: the pinches stop working, or work again.
+        if (s == .ready) != (before == .ready), phase != .background { buzz(s == .ready ? .start : .stop) }
     }
 
     // MARK: Actions
 
     func fire(_ slot: Slot) {
-        let action = slot == .single ? singleKey : doubleKey
-        guard action.code != 0 else { return }
-        guard status == .ready else { buzz(.failure); return }
-        if action.toggle {
-            let on = held.insert(action.code).inserted
-            if !on { held.remove(action.code) }
-            let now = held.sorted()
-            queue.async { self.link.setHeld(now) }
-            buzz(on ? .start : .stop)
-        } else {
-            queue.async { self.link.tap(action.code) }
-            buzz(.click)
-        }
+        let code = key(slot)
+        // No haptic means nothing was sent.
+        guard code != 0, status == .ready else { return }
+        queue.async { self.link.tap(code) }
+        if let h = haptic.type { buzz(h) }
         lit = slot
         fades += 1
         let mine = fades
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if self.fades == mine { self.lit = nil } }
     }
 
-    func releaseAll() {
-        guard !held.isEmpty else { return }
-        held = []
-        queue.async { self.link.setHeld([]) }
+    func key(_ slot: Slot) -> UInt16 { UInt16(clamping: slot == .single ? singleKey : doubleKey) }
+
+    func setKey(_ slot: Slot, _ code: UInt16) {
+        if slot == .single { singleKey = Int(code) } else { doubleKey = Int(code) }
     }
 
-    func startPairing() { releaseAll(); queue.async { self.link.startPairing() } }
+    /// Whether this pinch is listened for at all.
+    func uses(_ slot: Slot) -> Bool { gesture == .both || gesture == (slot == .single ? .single : .double) }
+
+    func startPairing() { queue.async { self.link.startPairing() } }
     func confirmPairing() { queue.async { self.link.confirmPairing() } }
     func cancelPairing() { queue.async { self.link.cancelPairing() } }
 
-    /// Long haptics shake the wrist, so do not listen to our own.
+    /// Stronger haptics shake the wrist, so do not listen to our own.
     private func buzz(_ type: WKHapticType) {
         if type != .click {
-            queue.async { self.deafUntil = ProcessInfo.processInfo.systemUptime + 0.8 }
+            queue.async { self.deafUntil = ProcessInfo.processInfo.systemUptime + 0.6 }
         }
         WKInterfaceDevice.current().play(type)
     }

@@ -28,6 +28,7 @@ sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         base.Text = "Pinch Remote";
         Font = new("Microsoft YaHei UI", 10);
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         BackColor = Back;
         ForeColor = Ink;
         ClientSize = new(440, 560);

@@ -24,7 +24,4 @@ var all: [UInt16] = []
 for g in Keys.Group.allCases { all += Keys.common(g).map(\.code) + Keys.more(g).flatMap(\.keys).map(\.code) }
 check(Set(all).count == all.count, "no key is listed twice")
 check(all.allSatisfy { Keys.name($0) != "?" }, "every key has a name")
-check(KeyAction(rawValue: "17h") == KeyAction(0x11, toggle: true), "stored mapping reads back")
-check(KeyAction(rawValue: KeyAction(0x0D).rawValue) == KeyAction(0x0D), "stored tap reads back")
-check(KeyAction(0x106, toggle: true).toggle == false, "the wheel cannot be held")
 exit(failed ? 1 : 0)

@@ -55,26 +55,4 @@ enum Keys {
         guard let group = group(code) else { return "无" }
         return (common(group) + more(group).flatMap(\.keys)).first { $0.code == code }?.name ?? "?"
     }
-
-    /// A wheel notch has no "held" state.
-    static func canHold(_ code: UInt16) -> Bool { code != 0 && code != 0x106 && code != 0x107 }
-}
-
-/// What one gesture does. Stored as "<code>" or "<code>h".
-struct KeyAction: RawRepresentable, Equatable {
-    var code: UInt16
-    /// Trigger once to hold the key down, again to let go.
-    var toggle: Bool
-
-    init(_ code: UInt16, toggle: Bool = false) {
-        self.code = code
-        self.toggle = toggle && Keys.canHold(code)
-    }
-
-    init?(rawValue: String) {
-        guard let code = UInt16(rawValue.filter(\.isNumber)) else { return nil }
-        self.init(code, toggle: rawValue.hasSuffix("h"))
-    }
-
-    var rawValue: String { "\(code)\(toggle ? "h" : "")" }
 }

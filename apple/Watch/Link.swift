@@ -41,11 +41,9 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var sessionKey: Data?
     private var seq: UInt32 = 0
     private var outbox: [Data] = []
-    private var held: [UInt16] = []
     private var usesPad = false
     private var helloSent = false
     private var readStart: TimeInterval?
-    private var beats = 0
     private var timer: DispatchSourceTimer?
     private var wanted = false
     /// PCs that turned us away, so that another one nearby gets its turn.
@@ -67,7 +65,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         wanted = true
         if timer == nil {
             let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now() + 0.4, repeating: 0.4, leeway: .milliseconds(20))
+            t.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(100))
             t.setEventHandler { [weak self] in self?.beat() }
             t.resume()
             timer = t
@@ -77,7 +75,6 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     func stop() {
-        setHeld([])
         wanted = false
         pairing = nil
         timer?.cancel()
@@ -111,12 +108,6 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     func tap(_ key: UInt16) { send(.tap, [key]) }
 
-    func setHeld(_ keys: [UInt16]) {
-        guard keys != held else { return }
-        held = keys
-        send(.state, keys)
-    }
-
     func setUsesPad(_ value: Bool) {
         usesPad = value
         if value { send(.pad, []) }
@@ -138,13 +129,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 
-    /// Every 0.4 s: renew held keys. Every 2 s: ask the PC how it is, which also notices a
-    /// restarted PC program, and repeat the full state in case a release was lost.
+    /// Asks the PC how it is, which also notices a restarted PC program.
     private func beat() {
-        beats += 1
-        if !held.isEmpty { send(.state, held) }
-        guard beats % 5 == 0 else { return }
-        if held.isEmpty { send(.state, []) }
         if let pair = pairing {
             if pair.stage == .confirmed, let p = peripheral, let c = pairChar { p.readValue(for: c) }
         } else if sessionKey != nil {
@@ -182,15 +168,13 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         helloSent = false
         readStart = nil
         outbox = []
-        held = []
     }
 
     private func disconnect() {
         central?.stopScan()
         let p = peripheral
         peripheral = nil
-        // Let a last release leave the watch first.
-        if let p { queue.asyncAfter(deadline: .now() + 0.1) { [central] in central?.cancelPeripheralConnection(p) } }
+        if let p { central?.cancelPeripheralConnection(p) }
         forget()
         if status == .ready || status == .paused { status = .searching }
     }
@@ -308,7 +292,6 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         if state != .noSession, sessionKey != nil {
             let now: Status = state == .paused ? .paused : .ready
             guard status != now else { return }
-            held = []
             outbox = []
             status = now
             if usesPad { send(.pad, []) }

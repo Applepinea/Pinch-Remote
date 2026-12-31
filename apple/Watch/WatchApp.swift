@@ -10,9 +10,10 @@ struct WatchApp: App {
 }
 
 let amber = Color(red: 1, green: 0.66, blue: 0.2)
+let ink = Color(red: 0.95, green: 0.92, blue: 0.86)
 
 enum Route: Hashable {
-    case settings, pinch, mapping, pair
+    case settings, pinch, haptic, pair
     case slot(Controller.Slot)
     case keys(Controller.Slot, Keys.Group)
 }
@@ -21,78 +22,129 @@ struct RootView: View {
     @EnvironmentObject private var controller: Controller
     @Environment(\.isLuminanceReduced) private var dim
     @Environment(\.scenePhase) private var phase
-    @State private var path: [Route] = []
+    @State private var path: [Route] = RootView.firstPath
 
     var body: some View {
         NavigationStack(path: $path) {
-            MainView(open: { path = [$0] })
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .settings: SettingsView()
-                    case .pinch: PinchView()
-                    case .mapping: MappingView()
-                    case .pair: PairView(done: { path = [] })
-                    case .slot(let s): SlotView(slot: s)
-                    case .keys(let s, let g): KeysView(slot: s, group: g)
+            Group {
+                if controller.status == .unpaired { WelcomeView { path = [.pair] } } else { RemoteView() }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { path = [.settings] } label: {
+                        Image(systemName: "gearshape.fill").foregroundStyle(ink)
                     }
+                    .tint(Color(white: 0.35))
+                    .accessibilityLabel("设置")
                 }
+            }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .settings: SettingsView()
+                case .pinch: PinchView()
+                case .haptic: HapticView()
+                case .pair: PairView(done: { path = [] })
+                case .slot(let s): SlotView(slot: s)
+                case .keys(let s, let g): KeysView(slot: s, group: g)
+                }
+            }
         }
-        .tint(amber)
         .onAppear { controller.setPhase(phase); controller.setDim(dim) }
         .onChange(of: dim) { _, v in controller.setDim(v) }
         .onChange(of: phase) { _, v in controller.setPhase(v) }
         .onChange(of: path.isEmpty) { _, v in controller.setMainScreen(v) }
     }
+
+    private static var firstPath: [Route] {
+        #if targetEnvironment(simulator)
+        switch UserDefaults.standard.string(forKey: "page") {
+        case "settings": return [.settings]
+        case "slot": return [.settings, .slot(.double)]
+        case "keyboard": return [.settings, .slot(.double), .keys(.double, .keyboard)]
+        case "gamepad": return [.settings, .slot(.double), .keys(.double, .gamepad)]
+        case "pinch": return [.settings, .pinch]
+        case "pair": return [.pair]
+        default: break
+        }
+        #endif
+        return []
+    }
 }
 
-struct MainView: View {
-    @EnvironmentObject private var controller: Controller
-    let open: (Route) -> Void
+struct WelcomeView: View {
+    let pair: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Button { controller.fire(.double) } label: {
-                VStack(spacing: 2) {
-                    Text(Keys.name(controller.doubleKey.code)).font(.title2.weight(.semibold)).minimumScaleFactor(0.5).lineLimit(1)
-                    Text(note(controller.doubleKey)).font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(8)
-            }
-            .buttonStyle(RoundKey(lit: isLit(.double)))
-            .handGestureShortcut(.primaryAction, isEnabled: controller.systemDouble && controller.gesture != .single)
-
-            if controller.singleKey.code != 0 && controller.gesture != .double {
-                Button { controller.fire(.single) } label: {
-                    Text("单击 \(Keys.name(controller.singleKey.code))").font(.footnote).lineLimit(1)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                }
-                .buttonStyle(SmallKey(lit: isLit(.single)))
-            }
-            if controller.status == .unpaired {
-                Button("配对电脑") { open(.pair) }.controlSize(.small)
-            } else {
-                Text(statusText).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Circle().fill(controller.status == .ready ? amber : Color(white: 0.3)).frame(width: 9, height: 9)
-                    .accessibilityLabel(statusText)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { open(.settings) } label: { Image(systemName: "gearshape.fill") }.accessibilityLabel("设置")
-            }
+        VStack(spacing: 10) {
+            Text("还没连接电脑").font(.headline).foregroundStyle(ink)
+            Text("先在电脑上打开 Pinch Remote").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button(action: pair) { Text("配对电脑").foregroundStyle(.black) }
+                .buttonStyle(.borderedProminent).tint(amber)
         }
     }
+}
 
-    private func isLit(_ slot: Controller.Slot) -> Bool {
-        let action = slot == .single ? controller.singleKey : controller.doubleKey
-        return controller.lit == slot || controller.held.contains(action.code)
+// MARK: The remote: two keys, one per pinch
+
+struct RemoteView: View {
+    @EnvironmentObject private var controller: Controller
+    @Environment(\.isLuminanceReduced) private var dim
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Circle().fill(controller.status == .ready ? amber : Color(white: 0.35)).frame(width: 7, height: 7)
+                    .shadow(color: controller.status == .ready ? amber : .clear, radius: 3)
+                Text(statusText).font(.caption2).foregroundStyle(ink.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            if shows(.double) {
+                key(.double)
+                    .handGestureShortcut(.primaryAction, isEnabled: controller.systemDouble && controller.uses(.double))
+            }
+            if shows(.single) {
+                // On its own it is the main key and takes the whole space.
+                key(.single).frame(maxHeight: shows(.double) ? 52 : .infinity)
+            }
+            if !shows(.double) && !shows(.single) {
+                Text("还没有选按键，请到设置里选").font(.footnote).frame(maxHeight: .infinity)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 6)
+        .ignoresSafeArea(edges: .bottom)
+        .opacity(dim ? 0.6 : 1)
     }
 
-    private func note(_ action: KeyAction) -> String {
-        action.toggle ? (controller.held.contains(action.code) ? "按住中" : "切换") : "双击"
+    private func shows(_ slot: Controller.Slot) -> Bool { controller.uses(slot) && controller.key(slot) != 0 }
+
+    private func key(_ slot: Controller.Slot) -> some View {
+        let big = slot == .double || !shows(.double)
+        return Button { controller.fire(slot) } label: {
+            Group {
+                if big {
+                    VStack(spacing: 0) {
+                        name(slot).font(.system(size: 40, weight: .semibold, design: .rounded))
+                        caption(slot).font(.footnote)
+                    }
+                } else {
+                    HStack {
+                        caption(slot).font(.footnote)
+                        Spacer(minLength: 4)
+                        name(slot).font(.system(size: 22, weight: .semibold, design: .rounded))
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+        .buttonStyle(Keycap(lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22))
+        .accessibilityLabel("\(slot.rawValue)，\(Keys.name(controller.key(slot)))")
     }
+
+    private func name(_ slot: Controller.Slot) -> some View {
+        Text(Keys.name(controller.key(slot))).lineLimit(1).minimumScaleFactor(0.5)
+    }
+
+    private func caption(_ slot: Controller.Slot) -> some View { Text(slot.rawValue).opacity(0.65).fixedSize() }
 
     private var statusText: String {
         switch controller.status {
@@ -101,84 +153,69 @@ struct MainView: View {
         case .searching: "正在找电脑…"
         case .connecting: "正在连接…"
         case .paused: "电脑已暂停"
-        case .ready:
-            controller.keepsAwake
-                ? (controller.roundTrip.map { String(format: "已连接 · %.0f ms", $0) } ?? "已连接")
-                : "已连接 · 变暗后会停"
+        case .ready: "已连接"
         case .pairSearching, .pairCode, .pairWaiting: "正在配对…"
         }
     }
 }
 
-/// Round key that sinks when touched and glows while its key is active.
-struct RoundKey: ButtonStyle {
-    let lit: Bool
+/// A matte moulded key in a dark well. It sinks when used and its legend glows.
+struct Keycap: ButtonStyle {
+    let lit: Bool, ready: Bool
+    let radius: CGFloat
+
     func makeBody(configuration c: Configuration) -> some View {
         let down = c.isPressed || lit
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return c.label
+            .foregroundStyle(down && ready ? amber : ink.opacity(ready ? 1 : 0.45))
+            .shadow(color: down && ready ? amber.opacity(0.9) : .clear, radius: 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                Circle().fill(LinearGradient(colors: down ? [Color(white: 0.10), Color(white: 0.17)] : [Color(white: 0.27), Color(white: 0.11)],
-                                             startPoint: .top, endPoint: .bottom))
-                Circle().strokeBorder(lit ? amber : Color(white: 0.4), lineWidth: 2)
+                shape.fill(LinearGradient(colors: down ? [Color(white: 0.09), Color(white: 0.14)] : [Color(white: 0.25), Color(white: 0.13)],
+                                          startPoint: .top, endPoint: .bottom))
+                // Chamfer: light catches the top edge.
+                shape.strokeBorder(LinearGradient(colors: [Color(white: down ? 0.12 : 0.5), Color(white: down ? 0.25 : 0.1)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
             }
-            .contentShape(Circle())
-            .aspectRatio(1, contentMode: .fit)
-            .foregroundStyle(lit ? amber : Color(red: 0.93, green: 0.90, blue: 0.85))
-            .shadow(color: lit ? amber.opacity(0.6) : .clear, radius: 8)
-            .scaleEffect(down ? 0.96 : 1)
-    }
-}
-
-struct SmallKey: ButtonStyle {
-    let lit: Bool
-    func makeBody(configuration c: Configuration) -> some View {
-        let down = c.isPressed || lit
-        return c.label
-            .background(Capsule().fill(Color(white: down ? 0.10 : 0.2)))
-            .overlay(Capsule().strokeBorder(lit ? amber : Color(white: 0.35), lineWidth: 1))
-            .foregroundStyle(lit ? amber : Color(red: 0.93, green: 0.90, blue: 0.85))
-            .scaleEffect(down ? 0.96 : 1)
+            .padding(.bottom, down ? 0 : 3)
+            .padding(.top, down ? 3 : 0)
+            .background(shape.fill(Color(white: 0.04)))
+            .contentShape(shape)
+            .animation(.easeOut(duration: 0.08), value: down)
     }
 }
 
 // MARK: Settings
 
 struct SettingsView: View {
-    var body: some View {
-        List {
-            NavigationLink("按键映射", value: Route.mapping)
-            NavigationLink("捏合设置", value: Route.pinch)
-            NavigationLink("配对电脑", value: Route.pair)
-        }
-        .navigationTitle("设置")
-    }
-}
-
-struct MappingView: View {
     @EnvironmentObject private var controller: Controller
 
     var body: some View {
         List {
-            row(.single, "单击", controller.singleKey)
-            row(.double, "双击、点屏幕", controller.doubleKey)
+            Section("按键映射") {
+                ForEach(Controller.Slot.allCases, id: \.self) { slot in
+                    row(slot.rawValue, Keys.name(controller.key(slot)), .slot(slot))
+                }
+            }
+            Section {
+                row("捏合识别", controller.gesture.label, .pinch)
+                row("震动", controller.haptic.rawValue, .haptic)
+                NavigationLink("配对电脑", value: Route.pair)
+            }
         }
-        .navigationTitle("按键映射")
+        .navigationTitle("设置")
     }
 
-    private func row(_ slot: Controller.Slot, _ title: String, _ action: KeyAction) -> some View {
-        NavigationLink(value: Route.slot(slot)) {
-            VStack(alignment: .leading) {
+    private func row(_ title: String, _ value: String, _ route: Route) -> some View {
+        NavigationLink(value: route) {
+            HStack {
                 Text(title)
-                Text(describe(action)).font(.caption2).foregroundStyle(amber)
+                Spacer()
+                Text(value).foregroundStyle(amber).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
-}
-
-func describe(_ action: KeyAction) -> String {
-    guard let group = Keys.group(action.code) else { return "无" }
-    return "\(group.rawValue) \(Keys.name(action.code))\(action.toggle ? " · 切换长按" : "")"
 }
 
 /// Keyboard, mouse or gamepad.
@@ -187,26 +224,33 @@ struct SlotView: View {
     let slot: Controller.Slot
 
     var body: some View {
-        let action = controller.action(slot)
+        let code = controller.key(slot)
         List {
-            Text(describe(action.wrappedValue)).font(.footnote).foregroundStyle(amber).listRowBackground(Color.clear)
             ForEach(Keys.Group.allCases, id: \.self) { group in
-                NavigationLink(group.rawValue, value: Route.keys(slot, group))
-            }
-            if Keys.canHold(action.wrappedValue.code) {
-                Toggle(isOn: Binding(get: { action.wrappedValue.toggle },
-                                     set: { action.wrappedValue = KeyAction(action.wrappedValue.code, toggle: $0) })) {
-                    VStack(alignment: .leading) {
-                        Text("切换长按")
-                        Text("一次按住，再一次松开").font(.caption2).foregroundStyle(.secondary)
+                NavigationLink(value: Route.keys(slot, group)) {
+                    HStack {
+                        Text(group.rawValue)
+                        Spacer()
+                        if Keys.group(code) == group { Text(Keys.name(code)).foregroundStyle(amber) }
                     }
                 }
             }
-            if action.wrappedValue.code != 0 {
-                Button("不映射") { action.wrappedValue = KeyAction(0) }
-            }
+            Button { controller.setKey(slot, 0) } label: { Choice("不使用", chosen: code == 0) }
         }
         .navigationTitle(slot.rawValue)
+    }
+}
+
+struct Choice: View {
+    let title: String, chosen: Bool
+    init(_ title: String, chosen: Bool) { self.title = title; self.chosen = chosen }
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if chosen { Image(systemName: "checkmark").foregroundStyle(amber) }
+        }
     }
 }
 
@@ -218,16 +262,10 @@ struct KeysView: View {
     @State private var expanded = false
 
     var body: some View {
-        let current = controller.action(slot).wrappedValue.code
+        let current = controller.key(slot)
         List {
             ForEach(Keys.common(group), id: \.code) { key in
-                Button { choose(key.code) } label: {
-                    HStack {
-                        Text(key.name)
-                        Spacer()
-                        if key.code == current { Image(systemName: "checkmark").foregroundStyle(amber) }
-                    }
-                }
+                Button { choose(key.code) } label: { Choice(key.name, chosen: key.code == current) }
             }
             if !Keys.more(group).isEmpty {
                 Button { expanded.toggle() } label: {
@@ -247,8 +285,8 @@ struct KeysView: View {
                                 Button { choose(key.code) } label: {
                                     Text(key.name).font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
                                         .frame(maxWidth: .infinity, minHeight: 38)
-                                        .background(RoundedRectangle(cornerRadius: 7).fill(Color(white: 0.2)))
-                                        .foregroundStyle(key.code == current ? amber : .primary)
+                                        .background(RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.2)))
+                                        .foregroundStyle(key.code == current ? amber : ink)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -265,16 +303,28 @@ struct KeysView: View {
     }
 
     private func choose(_ code: UInt16) {
-        let action = controller.action(slot)
-        action.wrappedValue = KeyAction(code, toggle: action.wrappedValue.toggle)
+        controller.setKey(slot, code)
         dismiss()
     }
 }
 
-extension Controller {
-    func action(_ slot: Slot) -> Binding<KeyAction> {
-        Binding(get: { slot == .single ? self.singleKey : self.doubleKey },
-                set: { if slot == .single { self.singleKey = $0 } else { self.doubleKey = $0 } })
+struct HapticView: View {
+    @EnvironmentObject private var controller: Controller
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Haptic.allCases, id: \.self) { h in
+                    Button {
+                        controller.haptic = h
+                        if let t = h.type { WKInterfaceDevice.current().play(t) }
+                    } label: { Choice(h.rawValue, chosen: h == controller.haptic) }
+                }
+            } footer: {
+                Text("点一下就能感觉到。没有震动就是没发出去。")
+            }
+        }
+        .navigationTitle("震动")
     }
 }
 
@@ -283,26 +333,41 @@ struct PinchView: View {
 
     var body: some View {
         List {
-            Picker("手势", selection: $controller.gesture) {
-                ForEach(PinchDetector.Gesture.allCases, id: \.self) { Text($0.label) }
+            Section("识别哪种") {
+                ForEach([PinchDetector.Gesture.both, .double, .single], id: \.self) { g in
+                    Button { controller.gesture = g } label: { Choice(g.label, chosen: g == controller.gesture) }
+                }
             }
-            if controller.gesture != .double { sensitivity("单击灵敏度", $controller.singleStep) }
-            if controller.gesture != .single { sensitivity("双击灵敏度", $controller.doubleStep) }
-            Text("往右更灵敏，也更容易误触。").font(.caption2).foregroundStyle(.secondary)
-            if controller.gesture != .single {
-                Toggle("亮屏用官方双击", isOn: $controller.systemDouble)
-                Text("官方双击更稳，但慢约 1 秒。变暗后始终自己识别。").font(.caption2).foregroundStyle(.secondary)
+            Section {
+                if controller.uses(.double) { sensitivity(.double, $controller.doubleStep) }
+                if controller.uses(.single) { sensitivity(.single, $controller.singleStep) }
+            } header: {
+                Text("灵敏度")
+            } footer: {
+                Text("越往右越灵敏，也越容易误触。")
+            }
+            if controller.uses(.double) {
+                Section {
+                    Toggle("用苹果官方双击", isOn: $controller.systemDouble).tint(amber)
+                } footer: {
+                    Text("更稳，但慢约 1 秒，只在亮屏时有效。")
+                }
             }
         }
-        .navigationTitle("捏合设置")
+        .navigationTitle("捏合识别")
     }
 
-    private func sensitivity(_ title: String, _ step: Binding<Int>) -> some View {
+    private func sensitivity(_ slot: Controller.Slot, _ step: Binding<Int>) -> some View {
         let range = PinchDetector.Sensitivity.range, n = step.wrappedValue
         return VStack(alignment: .leading) {
-            Text("\(title) \(n == 0 ? "默认" : n > 0 ? "+\(n)" : "\(n)")")
+            HStack {
+                Text(slot.rawValue)
+                Spacer()
+                Text(n == 0 ? "默认" : n > 0 ? "+\(n)" : "\(n)").foregroundStyle(amber)
+            }
             Slider(value: Binding(get: { Double(step.wrappedValue) }, set: { step.wrappedValue = Int($0.rounded()) }),
                    in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+                .tint(amber)
         }
     }
 }
@@ -310,9 +375,9 @@ struct PinchView: View {
 extension PinchDetector.Gesture {
     var label: String {
         switch self {
-        case .double: "双击"
-        case .single: "单击"
-        case .both: "单击和双击"
+        case .double: "捏两下"
+        case .single: "捏一下"
+        case .both: "两种都用"
         }
     }
 }
@@ -330,9 +395,11 @@ struct PairView: View {
                     ProgressView()
                     Text("在电脑的 Pinch Remote 里点“配对手表”").font(.footnote).multilineTextAlignment(.center)
                 case .pairCode(let code):
-                    Text("\(code.prefix(3)) \(code.suffix(3))").font(.title2.monospacedDigit().weight(.semibold)).foregroundStyle(amber)
                     Text("和电脑上的数字一样吗？").font(.footnote)
-                    Button("一样") { controller.confirmPairing() }.buttonStyle(.borderedProminent)
+                    Text("\(code.prefix(3)) \(code.suffix(3))").font(.system(size: 34, weight: .semibold, design: .rounded))
+                        .monospacedDigit().foregroundStyle(amber)
+                    Button { controller.confirmPairing() } label: { Text("一样").foregroundStyle(.black) }
+                        .buttonStyle(.borderedProminent).tint(amber)
                     Button("不一样") { controller.cancelPairing(); done() }
                 case .pairWaiting:
                     ProgressView()
@@ -347,7 +414,8 @@ struct PairView: View {
                     ProgressView()
                 default:
                     Text("重新配对会替换现在的电脑。").font(.footnote).foregroundStyle(.secondary)
-                    Button("开始配对") { begin() }.buttonStyle(.borderedProminent)
+                    Button { begin() } label: { Text("开始配对").foregroundStyle(.black) }
+                        .buttonStyle(.borderedProminent).tint(amber)
                 }
             }
             .frame(maxWidth: .infinity)
