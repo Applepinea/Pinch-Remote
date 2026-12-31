@@ -90,7 +90,13 @@ static class SelfTest
             var smooth = new InputEngine(steps, Ticker.Now);
             using (new Ticker(smooth))
             {
-                for (var i = 0; i < 20; i++) { smooth.Move([(1, 0), (1, 0), (1, 0), (1, 0)]); Thread.Sleep(40); }
+                // Four steps every 40 ms on average, up to 15 ms late, like the radio.
+                var start = Ticker.Now();
+                for (var i = 1; i <= 25; i++)
+                {
+                    smooth.Move([(1, 0), (1, 0), (1, 0), (1, 0)]);
+                    while (Ticker.Now() < start + 40 * i) Thread.Sleep(1);
+                }
                 Thread.Sleep(200);
             }
             var gaps = steps.At.Zip(steps.At.Skip(1), (a, b) => b - a).Order().ToArray();
