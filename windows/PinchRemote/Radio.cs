@@ -46,11 +46,12 @@ sealed class Radio(LinkServer server) : IDisposable
         await Add(p, Protocol.Link, server.ReadLink, server.WriteLink, GattCharacteristicProperties.Write);
         await Add(p, Protocol.Pair, server.ReadPair, server.WritePair, GattCharacteristicProperties.Write);
         await Add(p, Protocol.Command, null, server.WriteCommand, GattCharacteristicProperties.WriteWithoutResponse);
-        var started = new TaskCompletionSource<GattServiceProviderAdvertisementStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-        p.AdvertisementStatusChanged += (_, e) => { if (e.Status != GattServiceProviderAdvertisementStatus.Created) started.TrySetResult(e.Status); };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Windows often reports Aborted for a moment before Started.
+        p.AdvertisementStatusChanged += (_, e) => { if (e.Status == GattServiceProviderAdvertisementStatus.Started) started.TrySetResult(); };
         provider = p;
         p.StartAdvertising(new() { IsConnectable = true, IsDiscoverable = true });
-        await Task.WhenAny(started.Task, Task.Delay(3000));
+        await Task.WhenAny(started.Task, Task.Delay(5000));
         return p.AdvertisementStatus == GattServiceProviderAdvertisementStatus.Started ? "等待手表连接" : $"蓝牙广播没有启动：{p.AdvertisementStatus}";
     }
 
