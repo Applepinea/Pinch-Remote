@@ -44,7 +44,8 @@ expect(count(0, .single, spikes: [(1, 0.16)]), 1, "single mode: light pinch")
 expect(count(0, .single, spikes: [(1, 0.16)], noise: 0.02), 0, "single mode: restless wrist")
 let quick = stride(from: 1.0, to: 3.9, by: 0.32).map { ($0, 0.3) }
 expect(count(0, .single, spikes: quick), quick.count, "single mode: quick pinches all count")
-expect(count(0, .single, spikes: [(1, 0.4), (1.4, 0.16)]), 1, "single mode: a weak shake after a pinch does not")
+expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.32)], noise: 0.02), 2, "single mode: restless wrist, an equal pinch follows")
+expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.16)], noise: 0.02), 1, "single mode: restless wrist, a weak shake does not count")
 for (light, heavy) in zip(-3...2, -2...3) {
     let faint = [(1.0, 0.13), (2.0, 0.17), (3.0, 0.10), (3.18, 0.07)]
     let less = count(light, .both, spikes: faint, noise: 0.004), more = count(heavy, .both, spikes: faint, noise: 0.004)
