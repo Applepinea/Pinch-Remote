@@ -15,7 +15,7 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
         }
         var hint: String {
             switch self {
-            case .live: "放下手腕，互点两下算一次，共 20 次，每次隔 2 秒。认出会震动"
+            case .live: "放下手腕，捏 20 次，每次隔 2 秒。认出会震动"
             case .quiet: "照常躺着，不要捏手指"
             }
         }
@@ -28,7 +28,8 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var result = ""
     @Published var taps = 0
     @Published var pinches = 0
-    @Published var sensitivity = PinchDetector.Sensitivity.medium
+    @AppStorage("gesture") var gesture = PinchDetector.Gesture.double
+    @AppStorage("sensitivity") var sensitivity = PinchDetector.Sensitivity.medium
     @Published var sessionText = "未保活"
 
     private let queue = DispatchQueue(label: "probe", qos: .userInteractive)
@@ -141,11 +142,12 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
 
     private func startRecording(_ s: Step) {
         let level = sensitivity
+        let kind = gesture
         queue.async {
-            self.detector = PinchDetector(sensitivity: level)
+            self.detector = PinchDetector(gesture: kind, sensitivity: level)
             self.rtts = []
             self.samples = 0
-            self.record("begin \(s.rawValue) level=\(level.rawValue)")
+            self.record("begin \(s.rawValue) gesture=\(kind.rawValue) level=\(level.rawValue)")
             let t = DispatchSource.makeTimerSource(queue: self.queue)
             t.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(5))
             t.setEventHandler { [weak self] in self?.beat() }

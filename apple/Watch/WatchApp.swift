@@ -18,12 +18,25 @@ struct ProbeView: View {
 
     var body: some View {
         Group {
-            if let step = probe.step { running(step) } else { menu }
+            if let step = probe.step { running(step) } else { NavigationStack { menu } }
         }
         .tint(amber)
         .onAppear { probe.start() }
         .onChange(of: dim) { _, v in probe.setDim(v) }
         .onChange(of: phase) { _, v in probe.setPhase(v) }
+    }
+
+    private var settings: some View {
+        List {
+            Picker("手势", selection: $probe.gesture) {
+                ForEach(PinchDetector.Gesture.allCases, id: \.self) { Text($0.label) }
+            }
+            Picker("灵敏度", selection: $probe.sensitivity) {
+                ForEach(PinchDetector.Sensitivity.allCases, id: \.self) { Text($0.label) }
+            }
+            Text("单击更快，但更容易误触。").font(.caption2).foregroundStyle(.secondary)
+        }
+        .navigationTitle("捏合设置")
     }
 
     private var menu: some View {
@@ -33,10 +46,12 @@ struct ProbeView: View {
                     .foregroundStyle(probe.connected ? amber : .secondary)
                 if !probe.result.isEmpty { Text(probe.result).font(.footnote) }
             }
-            Picker("灵敏度", selection: $probe.sensitivity) {
-                Text("低").tag(PinchDetector.Sensitivity.low)
-                Text("中").tag(PinchDetector.Sensitivity.medium)
-                Text("高").tag(PinchDetector.Sensitivity.high)
+            NavigationLink { settings } label: {
+                VStack(alignment: .leading) {
+                    Text("捏合设置")
+                    Text("\(probe.gesture.label) · 灵敏度\(probe.sensitivity.label)")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
             }
             ForEach(Probe.Step.allCases) { step in
                 Button { probe.run(step) } label: {
@@ -62,6 +77,20 @@ struct ProbeView: View {
             Text("\(probe.sessionText) · \(probe.connected ? "已连接" : "未连接")")
                 .font(.caption2).foregroundStyle(.secondary)
             Button("停止", role: .destructive) { probe.stop() }.controlSize(.mini)
+        }
+    }
+}
+
+extension PinchDetector.Gesture {
+    var label: String { self == .double ? "双击" : "单击" }
+}
+
+extension PinchDetector.Sensitivity {
+    var label: String {
+        switch self {
+        case .low: "低"
+        case .medium: "中"
+        case .high: "高"
         }
     }
 }

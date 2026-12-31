@@ -1,9 +1,12 @@
-/// Recognises a double pinch (thumb and index finger, twice) from 100 Hz wrist motion.
+/// Recognises a single or double pinch (thumb and index finger) from 100 Hz wrist motion.
 ///
-/// Each pinch is a short spike in the second difference of acceleration. A match is two
-/// spikes 120-260 ms apart, similar in size, with a steady wrist before and between them.
+/// Each pinch is a short spike in the second difference of acceleration. A double pinch is
+/// two spikes 120-260 ms apart, similar in size, with a steady wrist before and between them.
+/// A single pinch is one spike after a steady wrist: quicker, but easier to trigger by accident.
 /// Pure logic with no Apple frameworks, so it can be tested on its own.
 struct PinchDetector {
+    enum Gesture: String, CaseIterable { case double, single }
+
     enum Sensitivity: String, CaseIterable {
         case low, medium, high
 
@@ -14,6 +17,14 @@ struct PinchDetector {
             case .high: Limits(spike: 0.10, quiet: 0.45, before: .infinity)
             }
         }
+
+        fileprivate var singleLimits: Limits {
+            switch self {
+            case .low: Limits(spike: 0.15, quiet: 0.05, before: 0.3, spin: 0.6)
+            case .medium: Limits(spike: 0.15, quiet: 0.05, before: 0.5)
+            case .high: Limits(spike: 0.18, quiet: 0.3, before: 1)
+            }
+        }
     }
 
     fileprivate struct Limits {
@@ -22,28 +33,33 @@ struct PinchDetector {
         /// Median and peak motion before the pair, relative to the weaker spike.
         let quiet: Double
         let before: Double
+        /// Fastest accepted rotation in rad/s; a turning wrist is not a pinch.
+        var spin = 0.85
     }
 
     private struct Point { var time = 0.0, jolt = 0.0, spin = 0.0 }
 
     static let minGap = 0.120, maxGap = 0.260
     private static let floor = 0.08
-    private static let maxSpin = 0.85       // rad/s; a turning wrist is not a pinch
     private static let maxBetween = 0.6
     private static let maxRatio = 2.5
     private static let refractory = 0.7
     private static let history = 25         // samples needed before the first spike
     private static let lookahead = 32       // samples needed after it, at 100 Hz
 
-    var sensitivity: Sensitivity
+    let gesture: Gesture
+    let sensitivity: Sensitivity
     private var points: [Point] = []
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
 
-    init(sensitivity: Sensitivity = .medium) { self.sensitivity = sensitivity }
+    init(gesture: Gesture = .double, sensitivity: Sensitivity = .medium) {
+        self.gesture = gesture
+        self.sensitivity = sensitivity
+    }
 
     /// Feed one sample: time in seconds, user acceleration in g, rotation rate in rad/s.
-    /// Returns true when a double pinch has just been recognised.
+    /// Returns true when the chosen pinch has just been recognised.
     mutating func add(time: Double, ax: Double, ay: Double, az: Double,
                       gx: Double, gy: Double, gz: Double) -> Bool {
         var p = Point(time: time, jolt: 0, spin: (gx * gx + gy * gy + gz * gz).squareRoot())
@@ -58,7 +74,25 @@ struct PinchDetector {
         points.append(p)
         if points.count > Self.history + Self.lookahead + 1 { points.removeFirst() }
         guard points.count == Self.history + Self.lookahead + 1 else { return false }
-        return check(Self.history)
+        // A single pinch needs only enough later samples to confirm the peak.
+        return gesture == .double ? checkDouble(Self.history) : checkSingle(points.count - 7)
+    }
+
+    private mutating func checkSingle(_ a: Int) -> Bool {
+        let spike = points[a]
+        let limits = sensitivity.singleLimits
+        guard spike.time >= readyAt, isSpike(a), spike.jolt >= limits.spike,
+              isSteady(before: a, through: a + 5, size: spike.jolt, limits)
+        else { return false }
+        readyAt = spike.time + Self.refractory
+        return true
+    }
+
+    private func isSteady(before a: Int, through end: Int, size: Double, _ limits: Limits) -> Bool {
+        let quiet = points[(a - 18)..<(a - 3)].map(\.jolt).sorted()
+        return quiet[quiet.count / 2] <= limits.quiet * size
+            && points[(a - 25)..<(a - 3)].allSatisfy { $0.jolt <= limits.before * size }
+            && points[(a - 18)...end].allSatisfy { $0.spin <= limits.spin }
     }
 
     private func isSpike(_ i: Int) -> Bool {
@@ -69,7 +103,7 @@ struct PinchDetector {
         return true
     }
 
-    private mutating func check(_ a: Int) -> Bool {
+    private mutating func checkDouble(_ a: Int) -> Bool {
         let first = points[a]
         guard first.time >= readyAt, isSpike(a) else { return false }
 
@@ -83,13 +117,10 @@ struct PinchDetector {
 
         let limits = sensitivity.limits
         let weak = min(first.jolt, points[b].jolt), strong = max(first.jolt, points[b].jolt)
-        let quiet = points[(a - 18)..<(a - 3)].map(\.jolt).sorted()
         let between = points[(a + 4)..<max(a + 5, b - 3)].map(\.jolt).sorted()
         guard weak >= limits.spike, strong <= Self.maxRatio * weak,
-              quiet[quiet.count / 2] <= limits.quiet * weak,
               between[between.count / 2] <= Self.maxBetween * weak,
-              points[(a - 25)..<(a - 3)].allSatisfy({ $0.jolt <= limits.before * weak }),
-              points[(a - 18)...b].allSatisfy({ $0.spin <= Self.maxSpin })
+              isSteady(before: a, through: b, size: weak, limits)
         else { return false }
         readyAt = points[b].time + Self.refractory
         return true

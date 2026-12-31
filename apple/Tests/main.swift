@@ -1,7 +1,7 @@
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
-func count(_ level: PinchDetector.Sensitivity = .medium, spikes: [(Double, Double)],
+func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
            spin: Double = 0.1, noise: Double = 0.002, seconds: Double = 4, dropFrom: Double = .infinity) -> Int {
-    var d = PinchDetector(sensitivity: level)
+    var d = PinchDetector(gesture: gesture, sensitivity: level)
     var hits = 0
     for i in 0..<Int(seconds * 100) {
         let t = Double(i) / 100
@@ -29,4 +29,9 @@ expect(count(spikes: [(1, 0.3), (1.2, 0.3), (1.4, 0.3), (1.6, 0.3)]), 1, "burst 
 expect(count(.low, spikes: [(1, 0.12), (1.19, 0.12)]), 0, "low ignores a light pinch")
 expect(count(.medium, spikes: [(1, 0.12), (1.19, 0.12)]), 1, "medium accepts a light pinch")
 expect(count(spikes: [(1, 0.3), (1.19, 0.3)], dropFrom: 2), 1, "survives a sensor gap")
+expect(count(.medium, .single, spikes: [(1, 0.3)]), 1, "single mode: one pinch")
+expect(count(.medium, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode: double pinch counts once")
+expect(count(.medium, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
+expect(count(.medium, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
+expect(count(.medium, .single, spikes: [(1, 0.1)]), 0, "single mode: weak bump")
 if failed { fatalError("detector tests failed") }
