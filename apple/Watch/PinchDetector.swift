@@ -5,7 +5,11 @@
 /// A single pinch is one spike after a steady wrist: quicker, but easier to trigger by accident.
 /// Pure logic with no Apple frameworks, so it can be tested on its own.
 struct PinchDetector {
-    enum Gesture: String, CaseIterable { case double, single }
+    enum Pinch: String { case single, double }
+
+    /// Which pinches to listen for. With `both`, a single is reported only after the time
+    /// for a second pinch has passed, about 0.3 s, so that a double is never split.
+    enum Gesture: String, CaseIterable { case double, single, both }
 
     enum Sensitivity: String, CaseIterable {
         case low, medium, high
@@ -59,9 +63,9 @@ struct PinchDetector {
     }
 
     /// Feed one sample: time in seconds, user acceleration in g, rotation rate in rad/s.
-    /// Returns true when the chosen pinch has just been recognised.
+    /// Returns the pinch that has just been recognised, if any.
     mutating func add(time: Double, ax: Double, ay: Double, az: Double,
-                      gx: Double, gy: Double, gz: Double) -> Bool {
+                      gx: Double, gy: Double, gz: Double) -> Pinch? {
         var p = Point(time: time, jolt: 0, spin: (gx * gx + gy * gy + gz * gz).squareRoot())
         if last.count == 2, time - last[0].time < 0.04 {
             let x = ax - 2 * last[1].x + last[0].x
@@ -73,9 +77,15 @@ struct PinchDetector {
         last.append((time, ax, ay, az))
         points.append(p)
         if points.count > Self.history + Self.lookahead + 1 { points.removeFirst() }
-        guard points.count == Self.history + Self.lookahead + 1 else { return false }
+        guard points.count == Self.history + Self.lookahead + 1 else { return nil }
         // A single pinch needs only enough later samples to confirm the peak.
-        return gesture == .double ? checkDouble(Self.history) : checkSingle(points.count - 7)
+        switch gesture {
+        case .single: return checkSingle(points.count - 7) ? .single : nil
+        case .double: return checkDouble(Self.history) ? .double : nil
+        case .both:
+            if checkDouble(Self.history) { return .double }
+            return checkSingle(Self.history) ? .single : nil
+        }
     }
 
     private mutating func checkSingle(_ a: Int) -> Bool {

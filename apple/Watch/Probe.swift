@@ -27,7 +27,8 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @Published var progress = ""
     @Published var result = ""
     @Published var taps = 0
-    @Published var pinches = 0
+    @Published var singles = 0
+    @Published var doubles = 0
     @AppStorage("gesture") var gesture = PinchDetector.Gesture.double
     @AppStorage("sensitivity") var sensitivity = PinchDetector.Sensitivity.medium
     @Published var sessionText = "未保活"
@@ -95,7 +96,8 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
         step = next
         result = ""
         taps = 0
-        pinches = 0
+        singles = 0
+        doubles = 0
         startSession()
         startRecording(next)
         runner = Task { @MainActor [weak self] in
@@ -122,15 +124,15 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     @MainActor private func finish(cancelled: Bool) {
         let name = step?.rawValue ?? ""
         let count = taps
-        let found = pinches
+        let one = singles, two = doubles
         motion.stopDeviceMotionUpdates()
         queue.async {
             self.flushMotion()
             self.heartbeat?.cancel()
             self.heartbeat = nil
-            self.record("end \(name) cancelled=\(cancelled) samples=\(self.samples) taps=\(count) pinches=\(found) dropped=\(self.link.dropped)")
+            self.record("end \(name) cancelled=\(cancelled) samples=\(self.samples) taps=\(count) singles=\(one) doubles=\(two) dropped=\(self.link.dropped)")
             let sorted = self.rtts.sorted()
-            var text = "识别到 \(found) 次"
+            var text = "单击 \(one) · 双击 \(two)"
             if !sorted.isEmpty { text += String(format: " · 往返 %.0f ms", sorted[sorted.count / 2]) }
             DispatchQueue.main.async { self.result = text }
         }
@@ -170,10 +172,10 @@ final class Probe: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate 
     private func append(_ m: CMDeviceMotion) {
         samples += 1
         let a = m.userAcceleration, g = m.rotationRate
-        if detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: g.x, gy: g.y, gz: g.z) {
-            record("pinch")
+        if let found = detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: g.x, gy: g.y, gz: g.z) {
+            record("pinch \(found.rawValue)")
             DispatchQueue.main.async {
-                self.pinches += 1
+                if found == .single { self.singles += 1 } else { self.doubles += 1 }
                 WKInterfaceDevice.current().play(.click)
             }
         }

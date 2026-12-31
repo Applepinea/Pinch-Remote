@@ -34,7 +34,7 @@ struct ProbeView: View {
             Picker("灵敏度", selection: $probe.sensitivity) {
                 ForEach(PinchDetector.Sensitivity.allCases, id: \.self) { Text($0.label) }
             }
-            Text("单击更快，但更容易误触。").font(.caption2).foregroundStyle(.secondary)
+            Text("单击更容易误触。两种都用时，单击会慢约 0.3 秒。").font(.caption2).foregroundStyle(.secondary)
         }
         .navigationTitle("捏合设置")
     }
@@ -67,7 +67,7 @@ struct ProbeView: View {
 
     private func running(_ step: Probe.Step) -> some View {
         VStack(spacing: 6) {
-            Text("捏合 \(probe.pinches)").font(.title2.monospacedDigit()).foregroundStyle(amber)
+            Text("单 \(probe.singles)  双 \(probe.doubles)").font(.title2.monospacedDigit()).foregroundStyle(amber)
             Text(probe.progress).font(.caption.monospacedDigit())
             Button { probe.primary() } label: {
                 Text("点屏幕 \(probe.taps)").frame(maxWidth: .infinity, minHeight: 44)
@@ -82,7 +82,13 @@ struct ProbeView: View {
 }
 
 extension PinchDetector.Gesture {
-    var label: String { self == .double ? "双击" : "单击" }
+    var label: String {
+        switch self {
+        case .double: "双击"
+        case .single: "单击"
+        case .both: "单击和双击"
+        }
+    }
 }
 
 extension PinchDetector.Sensitivity {

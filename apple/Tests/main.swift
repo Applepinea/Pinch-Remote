@@ -1,6 +1,6 @@
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
 func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
-           spin: Double = 0.1, noise: Double = 0.002, seconds: Double = 4, dropFrom: Double = .infinity) -> Int {
+           spin: Double = 0.1, noise: Double = 0.002, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
     var d = PinchDetector(gesture: gesture, sensitivity: level)
     var hits = 0
     for i in 0..<Int(seconds * 100) {
@@ -9,7 +9,8 @@ func count(_ level: PinchDetector.Sensitivity = .medium, _ gesture: PinchDetecto
         var a = i % 2 == 0 ? noise : -noise
         // A single-sample bump of h gives a second difference of 2h at its centre.
         for (at, size) in spikes where Int((at * 100).rounded()) == i { a += size / 2 }
-        if d.add(time: t, ax: a, ay: 0, az: 0, gx: spin, gy: 0, gz: 0) { hits += 1 }
+        if let found = d.add(time: t, ax: a, ay: 0, az: 0, gx: spin, gy: 0, gz: 0),
+           only == nil || only == found { hits += 1 }
     }
     return hits
 }
@@ -34,4 +35,8 @@ expect(count(.medium, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode
 expect(count(.medium, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
 expect(count(.medium, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
 expect(count(.medium, .single, spikes: [(1, 0.1)]), 0, "single mode: weak bump")
+let mixed = [(1.0, 0.3), (2.0, 0.3), (2.19, 0.3), (3.2, 0.3)]
+expect(count(.medium, .both, spikes: mixed, only: .single), 2, "both mode: singles")
+expect(count(.medium, .both, spikes: mixed, only: .double), 1, "both mode: double")
+expect(count(.medium, .both, spikes: [(1, 0.3), (1.19, 0.3)], only: .single), 0, "both mode: double is not split")
 if failed { fatalError("detector tests failed") }
