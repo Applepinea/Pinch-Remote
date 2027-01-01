@@ -18,7 +18,7 @@ sealed class MainForm : Form
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 30 };
     string sent = "";
-    bool sized;
+    bool sized, auto = Autostart.On;
     readonly TaskCompletionSource<bool> opened = new();
 
     /// Whether the page came up.
@@ -82,6 +82,7 @@ sealed class MainForm : Form
         var s = app.Activity.State();
         s["devices"] = JsonSerializer.SerializeToNode(app.Store.All.Select(d => new { id = d.Id, name = d.Name }));
         s["wifi"] = app.Wifi();
+        s["auto"] = auto;
         s["log"] = new JsonArray([.. Log.Recent().Take(60).Select(l => (JsonNode)l)]);
         s["calib"] = JsonSerializer.SerializeToNode(app.Pointing.State());
         var now = s.ToJsonString();
@@ -100,6 +101,7 @@ sealed class MainForm : Form
             case "unpair": app.Server.ClosePairing(); break;
             case "forget": app.Server.Forget(value); break;
             case "wifi": app.SetWifi(value == "1"); break;
+            case "auto": Autostart.On = value == "1"; auto = Autostart.On; break;
             case "page": app.OpenPage(); break;
             case "calib-start": app.Pointing.Start(); break;
             case "calib-stop": app.Pointing.Stop(); break;

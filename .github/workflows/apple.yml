@@ -65,14 +65,14 @@ jobs:
           path: apple/build/PinchRemote.ipa
           if-no-files-found: error
 
-  # What the watch screens really look like, on the smallest and largest supported faces.
+  # What the screens really look like. One simulator to a machine: two overload it.
   screens:
     runs-on: macos-26-intel
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        device: [watch, phone]
+        device: [42mm, 46mm, phone]
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen

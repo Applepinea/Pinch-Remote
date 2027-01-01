@@ -49,7 +49,8 @@ small{color:var(--soft);display:block}#log{font:12px/1.6 Consolas,"Microsoft YaH
  <aside id="more" hidden>
   <h2>已配对的手表</h2><div id="devices"></div>
   <h2>指针校准</h2><div class="row"><span id="kept"></span><button id="bclear">清除</button></div>
-  <h2>连接</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
+  <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
+  <label class="row"><input type="checkbox" id="auto"><span>开机自动启动<small>只在托盘里待命，不弹窗口</small></span></label>
   <button id="bpage">在浏览器里看状态</button>
   <h2>记录</h2><div id="log"></div>
  </aside>
@@ -137,14 +138,14 @@ function controls(s){
  if(d!==listed){listed=d;const box=$('devices');box.textContent=s.devices.length?'':'还没有';
   for(const x of s.devices){const r=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');
    r.className='row';n.textContent=x.name;b.textContent='移除';b.onclick=()=>{if(b.dataset.sure)say('forget:'+x.id);else{b.dataset.sure=1;b.textContent='确定移除'}};r.append(n,b);box.append(r)}}
- $('wifi').checked=s.wifi;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
+ $('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
  const l=s.log.join('\n');if(l!==logged)$('log').textContent=logged=l;
  const c=s.calib;cal=c.phase?{...c,at:performance.now()}:null;
  $('cal').hidden=!cal;if(cal){words(s);if(!running)frame()}
 }
 $('bpause').onclick=()=>say('pause');$('bpair').onclick=()=>say(s&&s.pairing?'unpair':'pair');
 $('bmore').onclick=()=>{const h=$('more').hidden=!$('more').hidden;$('bmore').setAttribute('aria-expanded',!h)};
-$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');
+$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');
 $('bcal').onclick=$('cagain').onclick=()=>say('calib-start');$('cstop').onclick=()=>say('calib-stop');$('ckeep').onclick=()=>say('calib-keep');
 addEventListener('keydown',e=>{if(e.key=='Escape'&&cal)say('calib-stop')});
 // ---- calibration

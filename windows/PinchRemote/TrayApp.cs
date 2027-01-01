@@ -56,6 +56,7 @@ sealed class TrayApp : ApplicationContext
         server.Tapped += activity.Tap;
         server.Moved += activity.Move;
         tick = new(engine);
+        Autostart.Follow();
         web.StartPage();
         web.Wifi = File.Exists(wifiFlag);
 

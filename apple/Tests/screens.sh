@@ -1,6 +1,6 @@
 #!/bin/bash
-# Screenshots in the simulator: `screens.sh watch` or `screens.sh phone`. Booting all of them on
-# one machine is too much for it. Run from apple/ after building into build/sim.
+# Screenshots in the simulator: `screens.sh 42mm`, `screens.sh 46mm` or `screens.sh phone`. Booting
+# more than one on a machine is too much for it. Run from apple/ after building into build/sim.
 set -euo pipefail
 app=$(find build/sim -path "*watchsimulator/PinchRemoteWatch.app" -maxdepth 6 | head -1)
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="watchOS" and r["isAvailable"]][-1])')
@@ -54,7 +54,5 @@ phone() {
   done
 }
 if [ "$1" = phone ]; then phone; [ ! -e build/crashed ]; exit; fi
-face 42mm & a=$!
-face 46mm & b=$!
-wait $a; wait $b
+face "$1"
 [ ! -e build/crashed ]
