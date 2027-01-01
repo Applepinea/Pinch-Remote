@@ -108,11 +108,17 @@ public enum FrameType : byte
     Pad = 3,
     /// Relative pointer movement: dx, dy as signed 16-bit.
     Move = 4,
-    /// Wheel movement, signed 16-bit, 120 per notch, up is positive.
+    /// Crown movement, signed 16-bit, 120 per notch, up is positive; then what it does (`CrownUse`).
     Scroll = 5,
     /// Stick position: side (0 left, 1 right), then x and y as signed 16-bit, up is positive.
     Stick = 6,
+    /// Forget the pointer calibration.
+    Reset = 7,
+    /// What a recognised pinch looked like, for the log. Six signed 16-bit numbers.
+    Note = 8,
 }
+
+public enum CrownUse : byte { Wheel = 0, Sideways = 1, Zoom = 2, Volume = 3, UpDown = 4, LeftRight = 5, Tabs = 6 }
 
 public enum LinkState : byte { NoSession = 0, Ready = 1, Paused = 2 }
 

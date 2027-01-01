@@ -17,7 +17,8 @@ sealed class Keys : IInputSink
     public int X, Y, Wheel;
     public readonly (short, short)[] Sticks = new (short, short)[2];
     public void Move(int dx, int dy) { X += dx; Y += dy; }
-    public void Scroll(int delta) => Wheel += delta;
+    public void Scroll(int delta) { Wheel += delta; Log.Add($"wheel{delta}"); }
+    public void ScrollSideways(int delta) => Log.Add($"side{delta}");
     public void Stick(int side, short x, short y) => Sticks[side] = (x, y);
 }
 
@@ -264,6 +265,51 @@ public class CoreTests
         w.Raw(FrameType.Scroll, 120, 0);
         Wait(60);
         Assert.Equal((5, -120), (keys.X, keys.Wheel));
+    }
+
+    [Fact] public void The_crown_can_do_other_things_and_leaves_no_key_down()
+    {
+        var w = Paired();
+        var turned = new List<(CrownUse, int)>();
+        server.Turned += (u, n) => turned.Add((u, n));
+        w.Raw(FrameType.Scroll, 240, 0, 3);
+        Assert.Equal(["AF+", "AF-", "AF+", "AF-"], keys.Log);
+        keys.Log.Clear();
+        w.Raw(FrameType.Scroll, 0x88, 0xFF, 2);
+        Assert.Equal(["11+", "wheel-120", "11-"], keys.Log);
+        keys.Log.Clear();
+        w.Raw(FrameType.Scroll, 120, 0, 6);
+        Assert.Equal(["11+", "10+", "9+", "9-", "10-", "11-"], keys.Log);
+        keys.Log.Clear();
+        w.Raw(FrameType.Scroll, 120, 0, 1);
+        w.Raw(FrameType.Scroll, 0x88, 0xFF, 5);
+        w.Raw(FrameType.Scroll, 120, 0, 99);
+        Assert.Equal(["side120", "25+", "25-"], keys.Log);
+        Assert.Empty(keys.Down);
+        Assert.Equal([(CrownUse.Volume, 2), (CrownUse.Zoom, -1), (CrownUse.Tabs, 1), (CrownUse.Sideways, 1), (CrownUse.LeftRight, -1)], turned);
+        engine.Paused = true;
+        w.Raw(FrameType.Scroll, 120, 0, 3);
+        Assert.Equal(3, keys.Log.Count);
+    }
+
+    [Fact] public void Zooming_while_ctrl_is_held_does_not_let_go_of_it()
+    {
+        engine.SetHeld([0x11]);
+        engine.Crown(CrownUse.Zoom, 120);
+        Assert.Equal(["11+", "wheel120"], keys.Log);
+        Assert.Contains((ushort)0x11, keys.Down);
+    }
+
+    [Fact] public void The_watch_can_reset_the_calibration_and_describe_a_pinch()
+    {
+        var w = Paired();
+        var resets = 0; var said = "";
+        server.ResetWanted += () => resets++;
+        server.Log += t => said = t;
+        w.Raw(FrameType.Reset);
+        w.Raw(FrameType.Note, 2, 0, 0x2C, 1, 160, 0, 50, 0, 0xCE, 0xFF, 210, 0);
+        Assert.Equal(1, resets);
+        Assert.Equal("捏合 双击 力度 0.30，第二下 160 毫秒 强度 0.50 相似 -0.50 分 2.1", said);
     }
 
     [Fact] public void A_lump_of_movement_is_played_evenly()

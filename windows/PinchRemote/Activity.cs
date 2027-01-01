@@ -7,7 +7,8 @@ namespace PinchRemote;
 /// What the page shows: totals only ever grow, so a missed update loses nothing.
 sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio, Func<int>? interval = null)
 {
-    int taps, last, x, y, wheel;
+    int taps, last, x, y, wheel, turns;
+    string turn = "";
 
     public void Tap(ushort key) { last = key; Interlocked.Increment(ref taps); }
     public void Move(int dx, int dy, bool isWheel)
@@ -15,6 +16,21 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio,
         if (isWheel) { Interlocked.Add(ref wheel, dy); return; }
         Interlocked.Add(ref x, dx);
         Interlocked.Add(ref y, dy);
+    }
+
+    /// The crown did something other than scroll.
+    public void Turn(CrownUse use, int notches)
+    {
+        var up = notches > 0;
+        if (InputEngine.CrownKey(use, up) is var key and not 0) last = key;
+        turn = use switch
+        {
+            CrownUse.Sideways => up ? "向右滚动" : "向左滚动",
+            CrownUse.Zoom => up ? "放大" : "缩小",
+            CrownUse.Tabs => up ? "上一个标签页" : "下一个标签页",
+            _ => KeyCodes.Name((ushort)last),
+        };
+        Interlocked.Add(ref turns, Math.Abs(notches));
     }
 
     public JsonObject State()
@@ -29,7 +45,7 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio,
             interval = interval?.Invoke() ?? 0,
             down = engine.Down.Select(k => (int)k),
             taps, last, name = last == 0 ? "" : KeyCodes.Name((ushort)last),
-            x, y, wheel,
+            x, y, wheel, turn, turns,
             left = new[] { l.X, l.Y }, right = new[] { r.X, r.Y },
         })!.AsObject();
     }

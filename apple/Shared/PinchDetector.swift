@@ -25,9 +25,19 @@ struct PinchDetector {
         }
 
         // Scores a pinch must reach. Chosen from recordings; see docs/PROBE_RESULTS.md.
-        fileprivate var doubleScore: Double { [2.25, 1.9, 1.55, 1.25, 1.0, 0.75, 0.5][step + 3] }
+        fileprivate var doubleScore: Double { [3.0, 2.6, 2.35, 2.1, 1.7, 1.25, 0.9][step + 3] }
+        /// A second spike weaker than `weak` times the first must look at least this much like it.
+        fileprivate var alike: (weak: Double, least: Double) { step < 0 ? (0.85, 0.5) : (0.7, 0.4) }
         fileprivate var singleScore: Double { [2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5][step + 3] }
     }
+
+    /// What the last decision was based on, for troubleshooting.
+    struct Trace {
+        var jolt = 0.0
+        /// The best second spike, if there was one: seconds later, strength and likeness to the first, score.
+        var gap = 0.0, ratio = 0.0, likeness = 0.0, score = 0.0
+    }
+    private(set) var trace = Trace()
 
     private struct Point {
         var time = 0.0, jolt = 0.0, spin = 0.0
@@ -121,6 +131,7 @@ struct PinchDetector {
         // The finger leaving, not another pinch.
         if spike.time - lastSingle.time < 0.7, spike.jolt < lastSingle.jolt, likeness(lastSingle.wave, a) < 0.2 { return false }
         lastSingle = (spike.time, spike.jolt, wave(a))
+        if gesture == .single { trace = Trace(jolt: spike.jolt) }
         readyAt = spike.time + (gesture == .both ? Self.singleRefractory : Self.loneRefractory)
         return true
     }
@@ -157,6 +168,7 @@ struct PinchDetector {
     private mutating func checkDouble(_ a: Int) -> Bool {
         let first = points[a]
         guard first.time >= readyAt, isSpike(a) else { return false }
+        trace = Trace(jolt: first.jolt)
         var best: (score: Double, time: Double)?
         for b in (a + 8)..<(points.count - 6) {
             let gap = points[b].time - first.time
@@ -164,8 +176,9 @@ struct PinchDetector {
                   points[b].jolt >= rebound(gap) * first.jolt,
                   peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin else { continue }
             // A weaker spike that does not look like the first is the finger leaving.
-            if points[b].jolt < 0.7 * first.jolt, likeness(wave(a), b) < 0.4 { continue }
-            let s = score(a, b, gap)
+            let s = score(a, b, gap), ratio = points[b].jolt / first.jolt, like = likeness(wave(a), b)
+            if trace.gap == 0 || s > trace.score { trace = Trace(jolt: first.jolt, gap: gap, ratio: ratio, likeness: like, score: s) }
+            if ratio < self.double.alike.weak, like < self.double.alike.least { continue }
             if best == nil || s > best!.score { best = (s, points[b].time) }
         }
         guard let best, best.score >= self.double.doubleScore else { return false }

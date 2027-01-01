@@ -230,13 +230,24 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     /// Crown notches; up is positive.
     func scroll(_ notches: Int) {
         guard settings.crown != .off, notches != 0 else { return }
-        let delta = Int16(clamping: notches * (settings.crown == .wheel ? 120 : -120))
+        let delta = Int16(clamping: notches * (settings.crown == .reversed ? -120 : 120)), use = settings.crown.code
         let now = ProcessInfo.processInfo.systemUptime
         queue.async {
-            self.link.scroll(delta)
+            self.link.scroll(delta, as: use)
             // Every notch clicks.
             self.aim.expectShake(from: now, sure: now + 0.13, latest: now + 0.13)
             self.detector.ignore(from: now, to: now + 0.13)
+        }
+    }
+
+    /// Back to the plain directions, with where the wrist is now as the centre.
+    func resetPointing() {
+        buzz(.click)
+        queue.async {
+            self.centerStick()
+            self.aim.recenter()
+            self.moves = []
+            self.link.resetPointing()
         }
     }
 
@@ -269,6 +280,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         if calibrating { return }
         guard let found = detector.add(time: m.timestamp, ax: a.x, ay: a.y, az: a.z, gx: w.x, gy: w.y, gz: w.z),
               m.timestamp >= deafUntil else { return }
+        let t = detector.trace
+        link.note([found == .single ? 1 : 2, Int16(min(t.jolt, 30) * 1000), Int16(t.gap * 1000), Int16(min(t.ratio, 300) * 100),
+                   Int16(t.likeness * 100), Int16(max(-300, min(300, t.score)) * 100)])
         // Still recognised, so that it cannot turn into singles, but the system reports it.
         if found == .double && skipLitDouble && !dim { return }
         DispatchQueue.main.async { if self.onMainScreen { self.fire(found == .single ? .single : .double) } }

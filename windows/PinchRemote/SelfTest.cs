@@ -15,6 +15,7 @@ static class SelfTest
         public void Set(ushort key, bool down) { }
         public void Move(int dx, int dy) => At.Add(Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency);
         public void Scroll(int delta) { }
+        public void ScrollSideways(int delta) { }
         public void Stick(int side, short x, short y) { }
     }
 
@@ -122,6 +123,7 @@ static class SelfTest
         public void Set(ushort key, bool down) => WindowsInput.Set(key, down);
         public void Move(int dx, int dy) => WindowsInput.Move(dx, dy);
         public void Scroll(int delta) => WindowsInput.Scroll(delta);
+        public void ScrollSideways(int delta) => WindowsInput.ScrollSideways(delta);
         public void Stick(int side, short x, short y) { }
     }
 

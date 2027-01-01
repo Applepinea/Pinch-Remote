@@ -5,6 +5,7 @@ public interface IInputSink
     void Set(ushort key, bool down);
     void Move(int dx, int dy);
     void Scroll(int delta);
+    void ScrollSideways(int delta);
     /// Side 0 is left, 1 right. Up is positive.
     void Stick(int side, short x, short y);
 }
@@ -105,7 +106,42 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         sink.Move(x, y);
     }
 
-    public void Scroll(int delta) { lock (gate) if (!paused) sink.Scroll(delta); }
+    const ushort Ctrl = 0x11, ShiftKey = 0x10, TabKey = 0x09;
+
+    /// The crown turned; 120 is a notch, up is positive.
+    public void Crown(CrownUse use, int delta)
+    {
+        lock (gate)
+        {
+            if (paused) return;
+            switch (use)
+            {
+                case CrownUse.Wheel: sink.Scroll(delta); return;
+                case CrownUse.Sideways: sink.ScrollSideways(delta); return;
+                case CrownUse.Zoom: With([Ctrl], () => sink.Scroll(delta)); return;
+            }
+            var up = delta > 0;
+            for (var n = Math.Min(8, Math.Abs(delta) / 120); n > 0; n--)
+                if (use == CrownUse.Tabs) With(up ? [Ctrl, ShiftKey] : [Ctrl], () => With([TabKey], () => { }));
+                else With([CrownKey(use, up)], () => { });
+        }
+    }
+
+    public static ushort CrownKey(CrownUse use, bool up) => use switch
+    {
+        CrownUse.Volume => (ushort)(up ? 0xAF : 0xAE),
+        CrownUse.UpDown => (ushort)(up ? 0x26 : 0x28),
+        CrownUse.LeftRight => (ushort)(up ? 0x27 : 0x25),
+        _ => 0,
+    };
+
+    /// Presses keys only around `act`. One that is down already stays as it is.
+    void With(ushort[] keys, Action act)
+    {
+        var mine = keys.Except(Snapshot()).ToArray();
+        try { foreach (var k in mine) sink.Set(k, true); act(); }
+        finally { foreach (var k in mine.Reverse()) sink.Set(k, false); }
+    }
 
     public void SetStick(int side, short x, short y)
     {

@@ -58,6 +58,7 @@ static class WindowsInput
 
     public static void Move(int dx, int dy) => Send(new() { Type = 0, MouseFlags = 0x0001, Dx = dx, Dy = dy });
     public static void Scroll(int delta) => Send(new() { Type = 0, MouseFlags = 0x0800, MouseData = delta });
+    public static void ScrollSideways(int delta) => Send(new() { Type = 0, MouseFlags = 0x1000, MouseData = delta });
 
     static void Send(Input input)
     {

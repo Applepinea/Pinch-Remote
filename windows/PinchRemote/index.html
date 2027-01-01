@@ -58,7 +58,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
  <svg id="stage" viewBox="84 236 2410 1036" class="off" role="img" aria-label="手表、键盘、手柄和鼠标，收到的输入会亮起"></svg>
  <aside id="more" hidden>
   <h2>已配对的手表</h2><div id="devices"></div>
-  <h2>指针校准</h2><div class="row"><span id="kept"></span><button id="bclear">清除</button></div>
+  <h2>指针校准</h2><div class="row"><span id="kept"></span><button id="bclear">重置校准</button></div>
   <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
   <label class="row"><input type="checkbox" id="auto"><span>开机自动启动<small>只在托盘里待命，不弹窗口</small></span></label>
   <button id="bpage">在浏览器里看状态</button>
@@ -67,7 +67,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
 </main>
 <footer><div id="bar"><span id="last">最近输入：无</span><span>|</span><span id="wheel">滚轮 0</span><span>|</span><span id="move">指针 0, 0</span><span>|</span><span id="count">共 0 次</span></div></footer>
 <div id="cal" hidden role="dialog" aria-label="校准指针"><div class="say"><b id="ctitle"></b><p id="chint"></p></div><div id="dot"></div>
- <div class="go"><button class="main" id="ckeep">保存</button><button id="cagain">重新校准</button><button id="cstop">取消</button></div></div>
+ <div class="go"><button class="main" id="ckeep">保存</button><button id="cagain">重新校准</button><button id="creset">重置为默认方向</button><button id="cstop">取消</button></div></div>
 <script>
 const $=i=>document.getElementById(i),app=window.chrome&&window.chrome.webview,say=m=>app.postMessage(m);
 // ---- drawing
@@ -165,7 +165,8 @@ function show(n){
   :[s.radio,'在手表上打开 Pinch Remote，会自动连上'];
  text('hint1',a);text('hint2',b);
  if(was){if(s.taps>was.taps){flash(s.last,220);note(s.name,s.taps-was.taps)}
-  if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?'滚轮向上':'滚轮向下',Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}}
+  if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?'滚轮向上':'滚轮向下',Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}
+  if(s.turns>was.turns){note(s.turn,s.turns-was.turns);roll=now+180;setTimeout(paint,190);if(s.last>=0xAE&&s.last<=0xAF||s.last>=37&&s.last<=40)if(s.turn===s.name)flash(s.last,180)}}
  $('stage').classList.toggle('off',!s.watch);
  const title=s.name.replace(/^(鼠标|手柄 )/,'');
  text('wname',title||'–');$('wname').style.fontSize=title.length>7?'42px':'';
@@ -200,14 +201,14 @@ function controls(s){
 }
 $('bpause').onclick=()=>say('pause');$('bpair').onclick=()=>say(s&&s.pairing?'unpair':'pair');
 $('bmore').onclick=()=>menu($('more').hidden);
-$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');
+$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');$('creset').onclick=()=>{say('calib-clear');say('calib-stop')};
 $('bcal').onclick=$('cagain').onclick=()=>say('calib-start');$('cstop').onclick=()=>say('calib-stop');$('ckeep').onclick=()=>say('calib-keep');
 addEventListener('keydown',e=>{if(e.key=='Escape'){if(cal)say('calib-stop');else menu(false)}});
 // ---- calibration
 function words(s){const p=cal.phase,W={ready:['准备：用最舒服的姿势伸手','像拿着遥控器那样。跟着圆点移动，不用捏'],horizontal:['跟着圆点左右移动','手怎么顺怎么来'],vertical:['跟着圆点上下移动','手怎么顺怎么来'],
  done:['试一试：用手移动圆点','顺手就保存，不顺手可以重来或取消'],failed:['没有跟上圆点','手表要停在主界面，手跟着圆点来回移动，再试一次']}[p];
  text('ctitle',s.watch?W[0]:'手表没有连接');text('chint',s.watch?W[1]:'打开手表上的 Pinch Remote，停在主界面，再重新校准');
- $('ckeep').hidden=p!='done';$('cagain').hidden=p!='done'&&p!='failed'&&!!s.watch}
+ $('ckeep').hidden=p!='done';$('creset').hidden=!s.calib.kept;$('cagain').hidden=p!='done'&&p!='failed'&&!!s.watch}
 let running=false;
 function frame(){running=!!cal;if(!cal)return;
  // The same distance both ways, so that "up" and "right" are learnt at one scale.

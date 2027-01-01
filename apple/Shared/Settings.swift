@@ -8,7 +8,24 @@ enum Haptic: String, CaseIterable, Codable { case crisp = "清脆", strong = "�
 /// What turning the wrist does.
 enum Gyro: String, CaseIterable, Codable { case off = "关", mouse = "鼠标", left = "左摇杆", right = "右摇杆" }
 
-enum Crown: String, CaseIterable, Codable { case wheel = "滚轮", reversed = "反向滚轮", off = "关" }
+/// What turning the crown does.
+enum Crown: String, CaseIterable, Codable {
+    case wheel = "滚轮", reversed = "反向滚轮", sideways = "左右滚动", zoom = "缩放", volume = "音量"
+    case upDown = "上下键", leftRight = "左右键", tabs = "切换标签页", off = "关"
+
+    /// How the PC knows it.
+    var code: UInt8 {
+        switch self {
+        case .wheel, .reversed, .off: 0
+        case .sideways: 1
+        case .zoom: 2
+        case .volume: 3
+        case .upDown: 4
+        case .leftRight: 5
+        case .tabs: 6
+        }
+    }
+}
 
 /// Everything that can be configured. Edited on the watch or the iPhone; the newer one wins.
 struct Settings: Codable, Equatable {

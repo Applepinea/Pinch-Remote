@@ -37,6 +37,9 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     public event Action? PadWanted;
     /// Pointer (dx, dy) or, with dx 0 and true, the wheel.
     public event Action<int, int, bool>? Moved;
+    /// The crown did something other than scroll: what, and notches, up positive.
+    public event Action<CrownUse, int>? Turned;
+    public event Action? ResetWanted;
 
     /// IPv4 address and port (6 bytes) for the Wi-Fi fallback, or zeros while it is off.
     public Func<byte[]> WifiAddress { get; init; } = () => new byte[6];
@@ -141,10 +144,20 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
                     engine.Move(m);
                     if (!engine.Paused) after = () => Moved?.Invoke(m.Sum(p => p.X), m.Sum(p => p.Y), false);
                     break;
-                case FrameType.Scroll when d.Length == 2:
-                    var w = Protocol.Shorts(d)[0];
-                    engine.Scroll(w);
-                    if (!engine.Paused) after = () => Moved?.Invoke(0, w, true);
+                case FrameType.Scroll when d.Length == 2 || d.Length == 3 && Enum.IsDefined((CrownUse)d[2]):
+                    var w = Protocol.Shorts(d[..2])[0];
+                    var use = d.Length == 3 ? (CrownUse)d[2] : CrownUse.Wheel;
+                    engine.Crown(use, w);
+                    if (engine.Paused) break;
+                    after = use == CrownUse.Wheel ? () => Moved?.Invoke(0, w, true) : () => Turned?.Invoke(use, w / 120);
+                    break;
+                case FrameType.Reset when d.Length == 0:
+                    after = () => ResetWanted?.Invoke();
+                    break;
+                case FrameType.Note when d.Length == 12:
+                    var n = Protocol.Shorts(d);
+                    after = () => Log?.Invoke($"捏合 {(n[0] == 2 ? "双击" : "单击")} 力度 {n[1] / 1000.0:0.00}"
+                        + (n[2] == 0 ? "" : $"，第二下 {n[2]} 毫秒 强度 {n[3] / 100.0:0.00} 相似 {n[4] / 100.0:0.00} 分 {n[5] / 100.0:0.0}"));
                     break;
                 case FrameType.Stick when d.Length == 5 && d[0] < 2 && f.Seq > s.LastStick:
                     s.LastStick = f.Seq;

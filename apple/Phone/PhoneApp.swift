@@ -89,7 +89,7 @@ struct ConfigView: View {
                     if model.settings.gyro != .off { slider("速度", $model.settings.gyroStep) }
                     choices("表冠", $model.settings.crown)
                 } footer: {
-                    Text("转动手腕控制鼠标或摇杆，转动表冠滚动页面。")
+                    Text("转动手腕控制鼠标或摇杆，表冠可以滚动、缩放、调音量或按方向键。")
                 }
                 Section {
                     Picker("捏合", selection: $model.settings.gesture) {

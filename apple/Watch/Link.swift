@@ -108,7 +108,11 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var wantsPairing: Bool { record == nil || rePairing }
 
     func tap(_ key: UInt16) { send(.tap, Wire.bytes(key)) }
-    func scroll(_ delta: Int16) { send(.scroll, Wire.bytes(delta)) }
+    func scroll(_ delta: Int16, as use: UInt8) { send(.scroll, Wire.bytes(delta) + Data([use])) }
+    /// Forget the pointer calibration.
+    func resetPointing() { send(.reset, Data()) }
+    /// What a pinch looked like, for the PC's log.
+    func note(_ values: [Int16]) { send(.note, values.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     /// dx, dy pairs, one for every 10 ms.
     func move(_ pairs: [Int16]) { send(.move, pairs.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     func stick(_ side: UInt8, _ x: Int16, _ y: Int16) { send(.stick, Data([side]) + Wire.bytes(x, y)) }

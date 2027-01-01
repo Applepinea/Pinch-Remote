@@ -34,6 +34,7 @@ sealed class TrayApp : ApplicationContext
 
         public void Move(int dx, int dy) => WindowsInput.Move(dx, dy);
         public void Scroll(int delta) => WindowsInput.Scroll(delta);
+        public void ScrollSideways(int delta) => WindowsInput.ScrollSideways(delta);
         public void Stick(int side, short x, short y)
         {
             try { pad.Stick(side, x, y); } catch (Exception e) { Log.Add($"摇杆没有送达：{e.Message}"); }
@@ -55,6 +56,8 @@ sealed class TrayApp : ApplicationContext
         activity = new(server, engine, () => radio.Status, () => (int)Math.Round(radio.Interval));
         server.Tapped += activity.Tap;
         server.Moved += activity.Move;
+        server.Turned += activity.Turn;
+        server.ResetWanted += pointing.Clear;
         tick = new(engine);
         Autostart.Follow();
         web.StartPage();

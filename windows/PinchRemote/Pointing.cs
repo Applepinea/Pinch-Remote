@@ -57,7 +57,7 @@ sealed class Pointing
     {
         engine.Map = plain;
         try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add($"校准没有删掉：{e.Message}"); }
-        Log.Add("已清除指针校准");
+        Log.Add("已重置指针校准");
     }
 
     public object State()

@@ -32,7 +32,7 @@ face() {
   xcrun simctl install "$udid" "$app"
   shoot "$size" "$udid" warmup -demo ready
   for state in searching ready lit both gyro pairing searching; do shoot "$size" "$udid" "main-$state" -demo $state; [ $state != searching ] || late "$size" "$udid" "main-searching"; done
-  for page in settings slot keyboard gyro pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
+  for page in settings slot keyboard gyro crown pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
 }
 phone() {
   local app udid rt pid

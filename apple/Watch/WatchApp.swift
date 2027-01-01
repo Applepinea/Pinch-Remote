@@ -63,6 +63,7 @@ struct RootView: View {
         case "gamepad": return [.settings, .slot(.single), .keys(.single, .gamepad)]
         case "pinch": return [.settings, .pinch]
         case "gyro": return [.settings, .gyro]
+        case "crown": return [.settings, .crown]
         default: break
         }
         #endif
@@ -340,6 +341,7 @@ struct KeysView: View {
 
 struct GyroView: View {
     @EnvironmentObject private var controller: Controller
+    @State private var reset = false
 
     var body: some View {
         Page(title: "陀螺仪") {
@@ -353,6 +355,16 @@ struct GyroView: View {
             if controller.settings.gyro != .off {
                 StepSlider(title: "速度", step: $controller.settings.gyroStep)
             }
+            Section {
+                Button(reset ? "已重置" : "重置校准") {
+                    controller.resetPointing()
+                    reset = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { reset = false }
+                }
+                .disabled(controller.status != .ready || reset)
+            } footer: {
+                Text(controller.status == .ready ? "恢复默认方向，现在的位置当作中心。" : "连上电脑后才能重置。")
+            }
         }
     }
 }
@@ -362,8 +374,12 @@ struct CrownView: View {
 
     var body: some View {
         Page(title: "表冠") {
-            ForEach(Crown.allCases, id: \.self) { c in
-                Button { controller.settings.crown = c } label: { Choice(c.rawValue, chosen: c == controller.settings.crown) }
+            Section {
+                ForEach(Crown.allCases, id: \.self) { c in
+                    Button { controller.settings.crown = c } label: { Choice(c.rawValue, chosen: c == controller.settings.crown) }
+                }
+            } footer: {
+                Text("往上转：音量加、放大、向右。")
             }
         }
     }
