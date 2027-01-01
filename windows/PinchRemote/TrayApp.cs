@@ -52,7 +52,7 @@ sealed class TrayApp : ApplicationContext
         server.Tapped += k => Log.Add($"按下 {KeyCodes.Name(k)}", keep: false);
         server.PadWanted += () => pad.Plug();
         radio = new(server);
-        activity = new(server, engine, () => radio.Status);
+        activity = new(server, engine, () => radio.Status, () => (int)Math.Round(radio.Interval));
         server.Tapped += activity.Tap;
         server.Moved += activity.Move;
         tick = new(engine);
