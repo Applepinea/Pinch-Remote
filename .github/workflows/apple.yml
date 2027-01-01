@@ -144,7 +144,7 @@ jobs:
       - name: Look at every screen
         timeout-minutes: 30
         working-directory: apple
-        run: mkdir -p build && xcodegen generate && bash Tests/screens.sh languages ${{ matrix.device }}
+        run: mkdir -p build && xcodegen generate && bash Tests/languages.sh ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
