@@ -4,49 +4,57 @@
 <meta name="viewport" content="width=device-width">
 <title>Pinch Remote</title>
 <style>
-:root{--back:#e3e1ea;--paper:#f6f4fa;--line:#322f42;--soft:#8a859a;--ink:#322f42;--on:#6047ac;--onink:#f6f4fa;--slab:#25222f;--slabink:#b3a4f0;--ring:#ada0ef;--face:#f6f4fa;--edge:#dcd8e8}
-@media(prefers-color-scheme:dark){:root{--back:#1c1a27;--paper:#252232;--line:#c9c4da;--soft:#77718c;--ink:#e6e2f0;--on:#9f8ce8;--onink:#1c1a27;--slab:#12101a;--slabink:#ada0ef;--face:#2b2839;--edge:#3b374c}}
+/* Drawn on a 2576 x 1449 sheet; --u is one unit of it. */
+:root{color-scheme:light;--u:min(100vw/2576,100vh/1449);--back:#e3e1ec;--paper:#f5f4f9;--line:#2b2836;--soft:#8c8998;--on:#6249a8;--slab:#26242f;--lilac:#afa2f4;--face:#f9f8fd;--edge:#dedce9;--strap:#e7e6ec}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--back);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:420px}
-header{display:flex;align-items:center;gap:10px;padding:14px 28px;border-bottom:2px solid var(--line)}
-h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}h1 span{font-weight:400;margin-left:8px}
-#where{display:flex;align-items:center;gap:9px;border-left:2px solid var(--line);margin:0 auto 0 8px;padding-left:18px;min-height:30px}
-#led{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}#led.on{background:#2fbf68;border-color:#2fbf68}
-button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:5px 16px;cursor:pointer;white-space:nowrap}
-button:hover{background:var(--edge)}button.main{background:var(--slab);border-color:var(--slab);color:var(--slabink)}
-button:focus-visible,label:focus-within{outline:3px solid var(--ring);outline-offset:2px}
-main{margin:18px 28px 0;border:2px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;background:var(--paper);min-height:0;position:relative;padding:8px}
+body{margin:0;background:var(--back);color:var(--line);font:14px/1.5 Inter,"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;display:grid;grid-template-rows:calc(208*var(--u)) minmax(0,1fr) calc(178*var(--u));border:calc(5*var(--u)) solid var(--line);overflow:hidden}
+header{display:flex;align-items:center;padding:0 calc(154*var(--u));border-bottom:calc(5*var(--u)) solid var(--line);white-space:nowrap}
+h1{font-size:calc(43*var(--u));line-height:1;margin:0;font-weight:700}h1 span{font-weight:400;margin-left:calc(34*var(--u))}
+#where{display:flex;align-items:center;gap:calc(21*var(--u));border-left:calc(3*var(--u)) solid var(--line);margin:0 auto 0 calc(44*var(--u));padding-left:calc(46*var(--u));height:calc(88*var(--u));font-size:max(11px,calc(25*var(--u)));min-width:0;overflow:hidden}
+#led{flex:none;width:calc(34*var(--u));height:calc(34*var(--u));border-radius:50%;border:calc(4*var(--u)) solid var(--line)}#led.on{background:#33c263;border-color:#33c263}
+button{font:inherit;color:var(--line);background:none;border:2px solid var(--line);border-radius:8px;padding:5px 16px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--edge)}button.main{background:var(--slab);border-color:var(--slab);color:var(--lilac)}button.main:hover{background:#383546}
+button:focus-visible,label:focus-within{outline:3px solid var(--lilac);outline-offset:2px}
+header button{border:calc(5*var(--u)) solid var(--line);border-radius:calc(13*var(--u));height:calc(76*var(--u));padding:0;font-size:max(11px,calc(25*var(--u)))}
+#bmore{width:calc(274*var(--u));font-size:max(12px,calc(36*var(--u)));line-height:1;margin-right:calc(54*var(--u))}#bpause{width:calc(230*var(--u))}
+button:disabled{cursor:default}button.main:disabled:hover{background:var(--slab)}
+main{margin:calc(26*var(--u)) calc(78*var(--u)) 0;border:calc(5*var(--u)) solid var(--line);border-bottom:0;border-radius:calc(28*var(--u)) calc(28*var(--u)) 0 0;background:var(--paper);min-height:0;position:relative}
 #stage{width:100%;height:100%;display:block}
-footer{border-top:2px solid var(--line);padding:14px 28px}
-#bar{background:var(--slab);color:var(--slabink);border-radius:8px;font:16px/1.4 Consolas,"Microsoft YaHei UI",monospace;padding:9px 20px;display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
-#bar i{opacity:.45;font-style:normal}
-.l{fill:var(--face);stroke:var(--line);stroke-width:1.6;stroke-linejoin:round}.n{fill:none;stroke:var(--line);stroke-width:1.2;stroke-linecap:round}
-.d{fill:none;stroke:var(--soft);stroke-width:.8}.t{fill:var(--soft);font:10px Consolas,"Microsoft YaHei UI",monospace}
-.k text{fill:var(--ink);font-size:9.5px;text-anchor:middle;dominant-baseline:central;pointer-events:none}.k .b{font-size:12px}
-.on .l{fill:var(--on)}.k.on text{fill:var(--onink)}.on .n{stroke:var(--onink)}
-.scr{fill:var(--slab)}.ring{fill:none;stroke:var(--ring);stroke-width:13}.off .ring{stroke:var(--soft);opacity:.45}
-#wname{fill:#f6f4fa;font-size:19px;font-weight:600;text-anchor:middle;dominant-baseline:central}.off #wname{opacity:.5}
-#ball{fill:var(--ring);stroke:var(--line);stroke-width:1.2}
+footer{border-top:calc(5*var(--u)) solid var(--line);padding:calc(41*var(--u)) calc(154*var(--u))}
+#bar{position:relative;height:calc(91*var(--u));background:var(--slab);color:var(--lilac);border-radius:calc(13*var(--u));font:500 calc(38*var(--u))/1 "Cascadia Mono","Roboto Mono",Consolas,"Microsoft YaHei UI",monospace;display:flex;align-items:center;justify-content:center;gap:calc(46*var(--u));white-space:pre}
+#bar svg{position:absolute;right:calc(30*var(--u));height:calc(46*var(--u))}
+.l{fill:var(--face);stroke:var(--line);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.n{fill:none;stroke:var(--line);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.h{fill:none;stroke:var(--line);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.s{fill:var(--strap)}.w .l{stroke-width:6}
+.d{fill:none;stroke:var(--soft);stroke-width:1.8}.t{fill:var(--line);font:16px "Cascadia Mono","Roboto Mono",Consolas,monospace}
+.k text{fill:var(--line);font-size:19px;text-anchor:middle;dominant-baseline:central;pointer-events:none}.k .b{font-size:28px}.k .c{font-size:22px}.k .m{font-size:15px}
+.cap{fill:var(--edge);stroke:var(--line);stroke-width:3.4}.top{fill:var(--face)}.glyph{fill:var(--line)}
+.on .l,.on .top,.on .cap{fill:var(--on)}.k.on text{fill:#fff}.on .glyph{fill:#fff}.on .n{stroke:#fff}
+/* Shown only while pressed, so that at rest the drawing is the plain one. */
+.x{visibility:hidden}.x.on{visibility:visible}.x text{fill:#fff;font-size:46px;font-weight:600}
+#wname{fill:#fff;font-size:62px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.off #ring{stroke:#5b5770}.off #wname{fill:#8c8998}
+#ball{fill:var(--on);transition:opacity .3s}
 [hidden]{display:none!important}
-#more{position:absolute;top:12px;right:12px;bottom:12px;width:min(340px,calc(100% - 24px));background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#more{position:absolute;top:12px;right:12px;bottom:12px;width:min(350px,calc(100% - 24px));background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 #more h2{font-size:14px;margin:4px 0 0}.row{display:flex;align-items:center;gap:10px}.row span{flex:1;min-width:0;overflow-wrap:anywhere}
-.row button{padding:2px 12px}label.row{cursor:pointer;align-items:flex-start}input{accent-color:var(--on);width:17px;height:17px;margin:2px 0 0}
-small{color:var(--soft);display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.row button{padding:2px 12px}.two button{flex:1;padding:7px 0}label.row{cursor:pointer;align-items:flex-start}input{accent-color:var(--on);width:17px;height:17px;margin:2px 0 0}
+small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:#6f6c7c;white-space:pre-wrap;overflow-wrap:anywhere}
 #cal{position:fixed;inset:0;background:var(--back);display:grid;place-items:center;text-align:center;overflow:hidden}
-#cal .say{position:absolute;top:7%;left:20px;right:20px}#cal .say b{font-size:26px;display:block}#cal .say p{margin:6px 0 0;font-size:16px;color:var(--soft)}
+#cal .say{position:absolute;top:7%;left:20px;right:20px}#cal .say b{font-size:26px;display:block}#cal .say p{margin:6px 0 0;font-size:16px;color:#6f6c7c}
 #dot{position:absolute;left:50%;top:54%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--on);border:2px solid var(--line)}
 #cal .go{position:absolute;bottom:7%;left:0;right:0;display:flex;gap:12px;justify-content:center}#cal .go button{padding:9px 26px;font-size:16px}
 </style>
 <header>
- <h1>PINCH REMOTE<span>接收端</span></h1>
- <div id="where"><span id="led"></span><span id="state">正在连接程序…</span></div>
- <button class="app" id="bcal" hidden>校准指针</button><button class="app" id="bpair" hidden>配对手表</button>
- <button class="app" id="bmore" hidden aria-expanded="false">更多</button><button class="app main" id="bpause" hidden>暂停</button>
+ <h1>PINCH-REMOTE<span>RECEIVER</span></h1>
+ <div id="where"><span id="led"></span><span id="state">CONNECTING</span></div>
+ <button class="main" id="bmore" disabled aria-expanded="false" aria-label="菜单：配对、校准和设置">BT LE</button>
+ <button class="app" id="bpause" hidden>PAUSE</button>
 </header>
 <main>
- <svg id="stage" viewBox="0 0 1160 524" class="off" role="img" aria-label="手表、键盘、手柄和鼠标，收到的输入会亮起"></svg>
+ <svg id="stage" viewBox="84 236 2410 1036" class="off" role="img" aria-label="手表、键盘、手柄和鼠标，收到的输入会亮起"></svg>
  <aside id="more" hidden>
+  <div class="row two"><button class="main" id="bcal">校准指针</button><button id="bpair">配对手表</button></div>
   <h2>已配对的手表</h2><div id="devices"></div>
   <h2>指针校准</h2><div class="row"><span id="kept"></span><button id="bclear">清除</button></div>
   <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
@@ -55,7 +63,7 @@ small{color:var(--soft);display:block}#log{font:12px/1.6 Consolas,"Microsoft YaH
   <h2>记录</h2><div id="log"></div>
  </aside>
 </main>
-<footer><div id="bar"><span>最近输入：<b id="last">无</b></span><i>|</i><span id="count">0 次</span><i>|</i><span id="wheel">滚轮 0</span><i>|</i><span id="move">指针 0, 0</span></div></footer>
+<footer><div id="bar"><span id="last">LAST INPUT:  NONE</span><span>|</span><span id="wheel">CROWN: 0</span><span>|</span><span id="mode">MODE: KEY</span><svg viewBox="0 0 50 46" fill="#77738a" aria-hidden="true"></svg></div></footer>
 <div id="cal" hidden role="dialog" aria-label="校准指针"><div class="say"><b id="ctitle"></b><p id="chint"></p></div><div id="dot"></div>
  <div class="go"><button class="main" id="ckeep">保存</button><button id="cagain">重新校准</button><button id="cstop">取消</button></div></div>
 <script>
@@ -63,77 +71,113 @@ const $=i=>document.getElementById(i),app=window.chrome&&window.chrome.webview,s
 // ---- drawing
 const R=(x,y,w,h,r,c='l')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
 const P=(d,c='l')=>`<path class="${c}" d="${d}"/>`,C=(x,y,r,c='l')=>`<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
-const K=(k,s)=>`<g class="k" data-k="${k}">${s}</g>`,T=(x,y,t,c='')=>`<text x="${x}" y="${y}" class="${c}">${t}</text>`;
+const K=(k,s,c='k')=>`<g class="${c}" data-k="${k}">${s}</g>`,T=(x,y,t,c='')=>`<text x="${x}" y="${y}" class="${c}">${t}</text>`;
+const G=(x,y,z,s,c='')=>`<g class="${c}" transform="translate(${x} ${y}) scale(${1/z})">${s}</g>`;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-// corner marks and a caption
-const F=(x,y,w,h,t)=>P(`M${x} ${y+14}V${y}H${x+12}M${x+w-14} ${y}H${x+w}V${y+14}M${x} ${y+h-14}V${y+h}H${x+14}M${x+w-14} ${y+h}H${x+w}V${y+h-14}`,'d')+`<text class="t" x="${x+16}" y="${y+4}">${t}</text>`;
-// dimension lines
-const DH=(x,y,w)=>P(`M${x} ${y-5}v10M${x+w} ${y-5}v10M${x} ${y}h${w}M${x+6} ${y-3}l-6 3 6 3M${x+w-6} ${y-3}l6 3-6 3`,'d');
-const DV=(x,y,h)=>P(`M${x-5} ${y}h10M${x-5} ${y+h}h10M${x} ${y}v${h}M${x-3} ${y+6}l3-6 3 6M${x-3} ${y+h-6}l3 6 3-6`,'d');
+const cap=(x,y,t)=>`<text class="t" x="${x}" y="${y}">${t}</text>`;
 let g='';
-g+=F(20,14,300,496,'设备 01  手表');
-g+=P('M112 118l12-42q3-10 14-10h54q11 0 14 10l12 42zM112 402l12 42q3 10 14 10h54q11 0 14-10l12-42z');
-g+=R(74,114,182,292,50)+R(256,186,13,42,5)+P('M259 193h7M259 200h7M259 207h7M259 214h7M259 221h7','n')+R(256,258,6,56,3);
-g+=`<rect class="scr" x="84" y="124" width="162" height="272" rx="41"/><circle class="ring" cx="165" cy="260" r="58"/><text id="wname" x="165" y="260">–</text>`;
-g+=DV(292,114,292)+DH(112,476,106);
-// keyboard: rows of [label, code, width]; a number is a gap
-const U=33.2,X0=364,Y0=52,A=s=>[...s].map(c=>[c,c.charCodeAt(0)]),fn=(a,n)=>Array.from({length:n},(_,i)=>['F'+(a+i),111+a+i]);
-const rows=[[0,[['Esc',27],1,...fn(1,4),.5,...fn(5,4),.5,...fn(9,4),.25,['PrtSc',44],['ScrLk',145],['Pause',19]]],
-[1.3,[['` ~',192],...A('1234567890'),['-',189],['=',187],['⌫',8,2],.25,['Ins',45],['Home',36],['PgUp',33],.25,['Num',144],['/',111],['*',106],['-',109]]],
-[2.3,[['Tab',9,1.5],...A('QWERTYUIOP'),['[',219],[']',221],['\\',220,1.5],.25,['Del',46],['End',35],['PgDn',34],.25,['7',103],['8',104],['9',105],['+',107,1,2]]],
-[3.3,[['Caps',20,1.75],...A('ASDFGHJKL'),[';',186],["'",222],['Enter',13,2.25],3.5,['4',100],['5',101],['6',102]]],
-[4.3,[['Shift',16,2.25],...A('ZXCVBNM'),[',',188],['.',190],['/',191],['Shift','r16',2.75],1.25,['↑',38],1.25,['1',97],['2',98],['3',99],['Ent','r13',1,2]]],
-[5.3,[['Ctrl',17,1.25],['Win',91,1.25],['Alt',18,1.25],['Space',32,6.25],['Alt','r18',1.25],['Win',92,1.25],['Menu',93,1.25],['Ctrl','r17',1.25],.25,['←',37],['↓',40],['→',39],.25,['0',96,2],['.',110]]]];
-g+=F(340,14,800,264,'设备 02  键盘')+DH(X0-8,32,22.5*U+16)+DV(1126,Y0-8,6.3*U+16)+R(X0-8,Y0-8,22.5*U+16,6.3*U+16,9);
-for(const[r,row]of rows){let x=0;for(const k of row){if(typeof k=='number'){x+=k;continue}const[t,c,w=1,h=1]=k,a=X0+x*U,b=Y0+r*U;
- g+=K(c,R((a+1.2).toFixed(1),(b+1.2).toFixed(1),(w*U-2.4).toFixed(1),(h*U-2.4).toFixed(1),4)+T((a+w*U/2).toFixed(1),(b+h*U/2).toFixed(1),esc(t),t.length==1?'b':''));x+=w}}
-[['静音',173],['音量−',174],['音量+',175],['播放',179]].forEach(([t,c],i)=>{const a=X0+(18.5+i)*U;g+=K(c,R(a+1.2,Y0+1.2,U-2.4,U-2.4,4)+T(a+U/2,Y0+U/2,t))});
-// controller
-g+=F(340,290,460,220,'设备 03  手柄');
-g+=K(519,P('M468 304q4-16 26-18l32 1v17z')+T(500,296,'LT'))+K(520,P('M672 304q-4-16-26-18l-32 1v17z')+T(640,296,'RT'));
-g+=K(517,P('M446 326q8-18 32-20h58l6 14q-60-2-96 6z')+T(500,314,'LB'))+K(518,P('M694 326q-8-18-32-20h-58l-6 14q60-2 96 6z')+T(640,314,'RB'));
-g+=P('M456 326q114-14 228 0 22 4 30 28l28 92q12 48-14 54-20 4-44-30-12-16-32-16H488q-20 0-32 16-24 34-44 30-26-6-14-54l28-92q8-24 30-28z');
-g+=C(474,366,25)+`<g id="l">${K(523,C(474,366,16)+C(474,366,10,'n'))}</g>`+C(614,414,25)+`<g id="r">${K(524,C(614,414,16)+C(614,414,10,'n'))}</g>`;
-g+=C(526,414,28,'n')+K(525,R(518,390,16,18,3))+K(526,R(518,420,16,18,3))+K(527,R(502,406,18,16,3))+K(528,R(532,406,18,16,3));
-g+=K(521,R(534,360,20,11,5)+P('M540 365.500h8','n'))+K(522,R(586,360,20,11,5)+P('M592 363.500h8M592 367.500h8','n'));
-for(const[t,c,x,y]of[['Y',516,666,342],['X',515,642,366],['B',514,690,366],['A',513,666,390]])g+=K(c,C(x,y,12.5)+T(x,y,t,'b'));
+// corner marks, captions and dimension lines
+g+=P('M159 306V278H183M2390 278H2417V306M159 1202V1230H187M2390 1230H2417V1202M960 306V278H984M960 696V724H988M2083 724H2111V696M1534 281V299M960 504H978'
+ +'M960 793V764H984M1588 764H1615V793M960 1202V1230H988M1588 1230H1615V1202M1288 764V781M1288 1211V1230M960 998H978M1597 998H1615'
+ +'M1675 793V764H1699M2083 764H2111V793M1675 1202V1230H1703M2083 1230H2111V1202M1893 1213V1230M1675 998H1693M2092 998H2111'
+ +'M992 301V326M2079 301V326M992 313H2079M1000 307L992 313L1000 319M2071 307L2079 313L2071 319'
+ +'M2094 334H2125M2097 676H2125M2111 334V676M2105 343L2111 334L2117 343M2105 667L2111 676L2117 667M2100 410H2142M2100 598H2142M2129 410V598M2147 472h10M2147 484.500h10M2147 497h10M2147 509.500h10M2147 522h10M2147 534.500h10'
+ +'M786 541H869M786 920H869M856 541V920M850 550L856 541L862 550M850 911L856 920L862 911M844 613H869M844 848H869M864 730.500H882M863 760.500H876M863 791H875'
+ +'M540 1034V1072M745 1034V1072M540 1061H745M548 1055L540 1061L548 1067M737 1055L745 1061L737 1067M610 1075V1085M632 1075V1085M643 1072V1085M653 1075V1085M676 1075V1085','d');
+g+=cap(183,292,'DEVICE 01: SMARTWATCH')+cap(986,292,'DEVICE 02: MECHANICAL KEYBOARD (104-KEY)')+cap(986,780,'DEVICE 03: WIRELESS CONTROLLER')+cap(1701,780,'DEVICE 04: ERGONOMIC MOUSE');
+// watch
+let q=P('M148 284Q186 235 193 160Q198 92 212 72Q226 52 290 48Q405 42 515 48Q580 53 594 74Q606 92 610 160Q618 238 662 286Z','l s')+P('M148 1082Q184 1122 190 1190Q196 1266 208 1284Q222 1307 290 1313Q400 1321 510 1313Q580 1307 596 1284Q606 1266 612 1190Q618 1124 662 1080Z','l s');
+q+=P('M764 710H770Q777 710 777 720V898Q777 908 770 908H764Z')+`<path class="l s" d="M235 266H570C700 266 765 350 765 480V885C765 1015 700 1101 570 1101H235C105 1101 40 1015 40 885V480C40 350 105 266 235 266Z"/>`;
+q+=`<path fill="#26242f" d="M225 300H578C680 300 728 365 728 465V902C728 1002 680 1067 578 1067H225C123 1067 75 1002 75 902V465C75 365 123 300 225 300Z"/>`;
+q+=R(749,456,50,142,21)+P(Array.from({length:12},(_,i)=>`M755 ${474+i*9.8}H794`).join(''),'n');
+q+=`<circle id="ring" cx="402" cy="682" r="190" fill="none" stroke="#afa2f4" stroke-width="58"/><text id="wname" x="402" y="682">–</text>`;
+g+=G(460,420,2.2,q,'w');
+// keyboard: rows of [label, code, width, height]; a number is a gap
+const U=74.3,X0=50,A=s=>[...s].map(c=>[c,c.charCodeAt(0)]),fn=(a,n)=>Array.from({length:n},(_,i)=>['F'+(a+i),111+a+i]);
+const two=s=>s.split(' ').map(p=>[p[0]+'|'+p[1],p.charCodeAt(1)]),win=(x,y)=>[[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>`<rect class="glyph" x="${x-11+a*12}" y="${y-11+b*12}" width="10" height="10"/>`).join('');
+const rows=[[55,[['ESC',27],.98,...fn(1,4),.5,...fn(5,4),.5,...fn(9,4),.33,['PRT|SC',44],['SCR|LK',145],['PAUSE',19]]],
+[161,[['~|`',192],...two('!1 @2 #3 $4 %5 ^6 &7 *8 (9 )0'),['_|-',189],['+|=',187],['←',8,2],.33,['INSERT',45],['HOME',36],['PG UP',33],.27,['NUM|LOCK',144],['/',111],['*',106],['−',109]]],
+[237,[['TAB',9,1.5],...A('QWERTYUIOP'),['{|[',219],['}|]',221],['||\\',220,1.5],.33,['DELETE',46],['END',35],['PG DN',34],.27,['7',103],['8',104],['9',105],['+',107,1,2]]],
+[312,[['CAPS',20,1.75],...A('ASDFGHJKL'),[':|;',186],["\"|'",222],['ENTER',13,2.25],3.6,['4',100],['5',101],['6',102]]],
+[387,[['SHIFT',16,2.25],...A('ZXCVBNM'),['<|,',188],['>|.',190],['?|/',191],['SHIFT','r16',2.75],1.33,['up',38],1.27,['1',97],['2',98],['3',99],['ENTER','r13',1,2]]],
+[462,[['CTRL',17,1.25],['win',91,1.25],['ALT',18,1.25],['SPACE',32,6.25],['ALT','r18',1.25],['win',92,1.25],['menu',93,1.25],['CTRL','r17',1.25],.33,['left',37],['down',40],['right',39],.27,['0',96,2],['.',110]]]];
+const names={};
+q=R(18,22,1739,548,27).replace('"l"','"l" style="stroke-width:4"');
+for(const[y,row]of rows){let x=0;for(const k of row){if(typeof k=='number'){x+=k;continue}
+ const[t,c,w=1,h=1]=k,a=X0+x*U,W=w*U-1.5,H=h*75-1.500,m=a+W/2,n=y+H/2-5;
+ const ar={up:'M-9 5L0 -5L9 5',down:'M-9 -5L0 5L9 -5',left:'M5 -9L-5 0L5 9',right:'M-5 -9L5 0L-5 9'}[t];
+ const pair=t.length>2&&(t[1]=='|')?[t[0],t.slice(2)]:t.length>3&&t.includes('|')?t.split('|'):null;
+ const label=ar?`<path class="n" transform="translate(${m} ${n+5})" d="${ar}"/>`:t=='win'?win(m,n+5):t=='menu'?`<path class="n" d="M${m-10} ${n-6}h20v22h-20zM${m-5} ${n}h10M${m-5} ${n+5}h10M${m-5} ${n+10}h10"/>`
+  :t=='SPACE'?'':pair?T(m,n-11,esc(pair[0]),pair[0].length>1?'m':'c')+T(m,n+13,esc(pair[1]),pair[1].length>1?'m':'c'):T(m,t.length>1&&t!='←'?n-4:n,esc(t),t.length==1?'b':t.length>4&&w==1?'m':'');
+ q+=K(c,`<rect class="cap" x="${a}" y="${y}" width="${W}" height="${H}" rx="10"/><rect class="top" x="${a+7}" y="${y+4}" width="${W-14}" height="${H-19}" rx="7"/>`+label);
+ names[String(c).replace('r','')]=pair?(pair[0].length>1?pair.join(t=='NUM|LOCK'?' ':''):pair[1]):t.toUpperCase();
+ x+=w}}
+for(const[x,t]of[[1503,'Num'],[1581,'Caps'],[1660,'Scroll']])q+=C(x,89,5,'n')+`<g class="k">${T(x,115,t,'c')}</g>`;
+g+=G(980,320,1.6,q);
+// controller; the right half mirrors the left
+const mir=s=>`<g transform="translate(1552 0) scale(-1 1)">${s}</g>`;
+const bump='M302 200L314 162Q400 101 510 95Q530 95 545 103L582 122L584 148Q545 136 500 136Q400 137 302 200Z',trig='M322 150Q332 92 400 72Q460 56 505 62Q530 66 545 98Q525 92 505 92Q400 98 322 150Z';
+q=K(519,P(trig),'x')+mir(K(520,P(trig),'x'));
+q+=P('M247 1010Q300 1000 355 922Q440 815 470 798Q500 784 540 784H1012Q1052 784 1082 798Q1112 815 1197 922Q1252 1000 1305 1010L1230 900L1010 760H545L320 900Z','l s');
+q+=P('M286 215Q400 136 500 136Q545 136 584 148H968Q1007 136 1052 136Q1152 136 1266 215Q1280 228 1292 250Q1387 480 1422 650Q1445 740 1445 810Q1444 905 1407 955Q1362 1005 1305 1010Q1282 970 1232 922Q1122 795 1087 780Q1052 764 1007 764H545Q500 764 465 780Q430 795 320 922Q270 970 247 1010Q190 1005 145 955Q108 905 107 810Q107 740 130 650Q165 480 260 250Q272 228 286 215Z');
+q+=R(584,122,384,26,1,'l s')+K(517,P(bump))+mir(K(518,P(bump)));
+q+=P('M290 212Q400 160 485 160Q530 160 575 215Q620 270 640 282Q660 292 690 292H862Q892 292 912 282Q932 270 977 215Q1022 160 1067 160Q1152 160 1262 212','n');
+q+=`<circle cx="776" cy="220" r="52" fill="#26242f"/><path d="M748 178Q768 190 776 199Q784 190 804 178M776 199Q742 226 740 262M776 199Q810 226 812 262" fill="none" stroke="#f9f8fd" stroke-width="13"/>`;
+q+=C(420,363,105,'n')+`<g id="l">${K(523,C(420,363,81)+C(420,363,57,'n'))}</g>`+C(958,577,105,'n')+`<g id="r">${K(524,C(958,577,82)+C(958,577,57,'n'))}</g>`;
+q+=C(592,586,113,'n')+P('M576 486H610Q626 486 626 502V554H674Q690 554 690 570V603Q690 619 674 619H626V669Q626 685 610 685H576Q560 685 560 669V619H511Q495 619 495 603V570Q495 554 511 554H560V502Q560 486 576 486Z');
+q+=K(525,P('M576 486H610Q626 486 626 502V554H560V502Q560 486 576 486Z'),'x')+K(526,P('M560 619H626V669Q626 685 610 685H576Q560 685 560 669Z'),'x')+K(527,P('M560 554V619H511Q495 619 495 603V570Q495 554 511 554Z'),'x')+K(528,P('M626 554H674Q690 554 690 570V603Q690 619 674 619H626Z'),'x');
+q+=K(521,C(673,366,30)+P('M662 357h16v11h-16zM668 373h16v-11','n'))+K(522,C(879,366,31)+P('M864 356H894M864 366H894M864 376H894','n'))+R(737,420,79,38,19);
+for(const[t,c,x,y]of[['Y',516,1133,273],['X',515,1038,367],['B',514,1230,367],['A',513,1133,463]])q+=C(x,y,46)+K(c,C(x,y,46)+T(x,y,t),'k x');
+g+=G(950,760,2.3,q);
 // mouse
-g+=F(820,290,320,220,'设备 04  鼠标');
-g+=P('M934 316q44-26 88 0 14 14 11 50-4 26 2 58 8 70-57 76-65-6-57-76 6-32 2-58-3-36 11-50z');
-g+=K(257,P('M970 306v68q-22 0-46 6-3-46 10-62 14-10 36-12z'))+K(258,P('M986 306v68q22 0 46 6 3-46-10-62-14-10-36-12z'));
-g+=K(259,R(971,320,14,36,7)+P('M974 330h8M974 336h8M974 342h8','n'))+K(260,P('M922 412q-5 14-4 26l6 1q0-14 3-26z'))+K(261,P('M925 384q-1 14-3 24l5 1q3-12 3-24z'));
-g+=K(262,P('M1078 340l12-15 12 15z'))+K(263,P('M1078 386l12 15 12-15z'))+`<text class="t" x="1080" y="367">滚轮</text>`;
-g+='<circle id="ball" cx="978" cy="438" r="7"/>';
+const left='M561 108Q500 115 430 145Q330 185 312 225Q340 300 365 400Q385 480 391 543Q480 530 605 531V402Q562 395 561 372Z';
+q=P('M561 134V108Q500 115 430 145Q330 185 312 225Q300 250 306 272Q330 370 342 480Q350 600 343 710Q325 830 325 880Q325 960 380 1040Q460 1138 605 1139Q745 1138 820 1040Q895 950 900 830Q900 740 885 600Q868 480 878 360Q893 260 888 228Q870 190 790 158Q720 120 648 107V134Q605 130 561 134Z');
+q+=P('M312 225Q380 420 392 560Q395 640 375 730Q345 830 350 900Q360 980 402 1042Q480 1120 605 1121Q730 1120 795 1042Q850 970 855 890Q852 800 840 690Q825 590 850 430Q865 320 888 228M605 402V657M561 134V230M648 134V230','h');
+q+=K(257,P(left),'x')+K(258,`<g transform="translate(1210 0) scale(-1 1)">${P(left)}</g>`,'x');
+q+=K(261,P('M334 398Q328 420 336 445Q346 500 348 551L362 547Q356 460 340 396Z'))+K(260,P('M348 553Q346 640 340 700Q345 730 352 733Q371 660 367 590L362 549Z'));
+q+=`<g id="roll">${K(259,R(566,213,79,187,33).replace('"l"','"l" style="stroke-width:9"')+P([238,262,284,304,329,348,370].map(y=>`M587 ${y}Q605 ${y-3} 623 ${y}`).join(''),'h'))}</g>`;
+q+='<circle id="ball" cx="605" cy="860" r="20" opacity="0"/>';
+g+=G(1660,760,2.6,q);
 $('stage').innerHTML=g;
+$('bar').querySelector('svg').innerHTML=Array.from({length:20},(_,i)=>`<circle cx="${5+i%5*10}" cy="${6+(i>>2&&Math.floor(i/5))*11.500}" r="3.6"/>`).join('');
+Object.assign(names,{257:'MOUSE L',258:'MOUSE R',259:'MOUSE M',260:'BACK',261:'FORWARD',513:'A',514:'B',515:'X',516:'Y',517:'LB',518:'RB',519:'LT',520:'RT',521:'VIEW',522:'MENU',523:'LS',524:'RS',525:'UP',526:'DOWN',527:'LEFT',528:'RIGHT',173:'MUTE',174:'VOL −',175:'VOL +',176:'NEXT',177:'PREV',179:'PLAY'});
 // ---- live state
 const keys={};document.querySelectorAll('[data-k]').forEach(e=>(keys[e.dataset.k.replace('r','')]??=[]).push(e));
-const until={};let was=null,s=null,cal=null;
+const until={};let was=null,s=null,cal=null,mode='KEY',roll=0,moving=0;
 function paint(){const now=performance.now();for(const k in keys){const on=s.down.includes(+k)||(until[k]||0)>now;
  // Left and right twins are the same key to Windows; light the first.
- keys[k][0].classList.toggle('on',on)}}
+ keys[k][0].classList.toggle('on',on)}
+ $('roll').firstChild.classList.toggle('on',roll>now||keys[259][0].classList.contains('on'));$('ball').setAttribute('opacity',moving>now?1:0)}
 const flash=(k,ms)=>{until[k]=performance.now()+ms;setTimeout(paint,ms+10)};
 const text=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
 function show(n){
- s=n;const ok=s.watch&&!s.paused;
+ s=n;const ok=s.watch&&!s.paused,title=names[s.last]||s.name;
  $('led').className=ok?'on':'';
- text('state',s.paused?'已暂停':s.watch?'已连接 '+s.watch:s.pairing?'可以配对：在手表上打开 Pinch Remote':s.radio);
- if(was&&s.taps!==was.taps)flash(s.last,220);
- if(was&&s.wheel!==was.wheel)flash(s.wheel>was.wheel?262:263,180);
+ text('state',s.paused?'PAUSED':s.watch?'BLE CONNECTED':s.pairing?'READY TO PAIR':'WAITING FOR WATCH');$('state').title=s.watch||s.radio;
+ if(s.wifi!==undefined)text('bmore',s.wifi?'BT+WIFI':'BT LE');
+ if(was){if(s.taps!==was.taps){flash(s.last,220);mode=s.last>=512?'GAMEPAD':s.last>=256?'MOUSE':'KEY'}
+  if(s.wheel!==was.wheel){roll=performance.now()+180;setTimeout(paint,190)}
+  if(s.x!==was.x||s.y!==was.y){mode='MOUSE';moving=performance.now()+400;setTimeout(paint,410)}}
+ if([...s.left,...s.right].some(v=>v))mode='STICK';
  $('stage').classList.toggle('off',!s.watch);
- text('wname',s.name.replace(/^(鼠标|手柄 )/,'')||'–');text('last',s.name||'无');text('count',s.taps+' 次');
- text('wheel','滚轮 '+Math.round(s.wheel/120*10)/10);text('move',`指针 ${s.x}, ${s.y}`);
- const wrap=(v,r)=>((v/14+r)%(2*r)+2*r)%(2*r)-r;
- $('ball').setAttribute('cx',978+wrap(s.x,34));$('ball').setAttribute('cy',438+wrap(s.y,34));
- for(const[i,v]of[['l',s.left],['r',s.right]])$(i).setAttribute('transform',`translate(${v[0]/32767*9} ${-v[1]/32767*9})`);
+ text('wname',title||'–');$('wname').style.fontSize=(title||'').length>7?'42px':'';
+ text('last','LAST INPUT:  '+(s.last?`${s.last>=512?'PAD':s.last>=256?'MOUSE':'KEY'}_TAP → ${title}`:'NONE'));
+ text('wheel','CROWN: '+Math.round(s.wheel/120*10)/10);text('mode','MODE: '+mode);
+ const wrap=(v,r)=>((v/6+r)%(2*r)+2*r)%(2*r)-r;
+ $('ball').setAttribute('cx',605+wrap(s.x,170));$('ball').setAttribute('cy',860+wrap(s.y,170));
+ for(const[i,v]of[['l',s.left],['r',s.right]])$(i).setAttribute('transform',`translate(${v[0]/32767*26} ${-v[1]/32767*26})`);
  if(app)controls(s);
  was=s;paint()}
-function lost(){text('state','程序没有在运行');$('led').className='';$('stage').classList.add('off')}
-if(app){app.addEventListener('message',e=>show(e.data));document.querySelectorAll('.app').forEach(e=>e.hidden=false)}
+function lost(){text('state','RECEIVER NOT RUNNING');$('led').className='';$('stage').classList.add('off')}
+if(app){app.addEventListener('message',e=>show(e.data));document.querySelectorAll('.app').forEach(e=>e.hidden=false);$('bmore').disabled=false}
 else{const src=new EventSource('/events');src.onmessage=e=>show(JSON.parse(e.data));src.onerror=lost}
 // ---- controls, only inside the program's own window
-let listed='',logged='';
+let listed='',logged='',greeted=false;
+const menu=open=>{$('more').hidden=!open;$('bmore').setAttribute('aria-expanded',open)};
 function controls(s){
- text('bpause',s.paused?'继续':'暂停');text('bpair',s.pairing?'取消配对':'配对手表');
+ // Nothing paired yet: show where that is done.
+ if(!greeted){greeted=true;if(!s.devices.length)menu(true)}
+ text('bpause',s.paused?'RESUME':'PAUSE');text('bpair',s.pairing?'取消配对':'配对手表');
  const d=JSON.stringify(s.devices);
  if(d!==listed){listed=d;const box=$('devices');box.textContent=s.devices.length?'':'还没有';
   for(const x of s.devices){const r=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');
@@ -144,10 +188,10 @@ function controls(s){
  $('cal').hidden=!cal;if(cal){words(s);if(!running)frame()}
 }
 $('bpause').onclick=()=>say('pause');$('bpair').onclick=()=>say(s&&s.pairing?'unpair':'pair');
-$('bmore').onclick=()=>{const h=$('more').hidden=!$('more').hidden;$('bmore').setAttribute('aria-expanded',!h)};
+$('bmore').onclick=()=>menu($('more').hidden);
 $('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');
 $('bcal').onclick=$('cagain').onclick=()=>say('calib-start');$('cstop').onclick=()=>say('calib-stop');$('ckeep').onclick=()=>say('calib-keep');
-addEventListener('keydown',e=>{if(e.key=='Escape'&&cal)say('calib-stop')});
+addEventListener('keydown',e=>{if(e.key=='Escape'){if(cal)say('calib-stop');else menu(false)}});
 // ---- calibration
 function words(s){const p=cal.phase,W={ready:['准备：用最舒服的姿势伸手','像拿着遥控器那样。跟着圆点移动，不用捏'],horizontal:['跟着圆点左右移动','手怎么顺怎么来'],vertical:['跟着圆点上下移动','手怎么顺怎么来'],
  done:['试一试：用手移动圆点','顺手就保存，不顺手可以重来或取消'],failed:['没有跟上圆点','手表要停在主界面，手跟着圆点来回移动，再试一次']}[p];

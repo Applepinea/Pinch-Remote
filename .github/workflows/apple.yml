@@ -41,7 +41,8 @@ jobs:
           xcodegen generate
           xcodebuild -project PinchRemote.xcodeproj -scheme PinchRemote \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build
       - name: Package and check IPA
         working-directory: apple
         run: |
@@ -55,6 +56,9 @@ jobs:
           # Both home screen icons must really be in there.
           xcrun assetutil --info "$app/Assets.car" > build/icons.json
           grep -c UIAppearanceDark build/icons.json
+          plutil -p "$app/Info.plist" | grep -A3 -E 'IconDark|IconLight|CFBundleVersion'
+          # Without a new number the system keeps showing the icon it cached.
+          test "$(plutil -extract CFBundleVersion raw "$watch/Info.plist")" = "${{ github.run_number }}"
           lipo -info "$watch/PinchRemoteWatch"
           mkdir -p build/Payload
           cp -R "$app" build/Payload/

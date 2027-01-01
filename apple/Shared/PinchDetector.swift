@@ -5,6 +5,8 @@ import Foundation
 /// Each pinch is a short spike in the second difference of acceleration. A double pinch is
 /// two spikes 90-250 ms apart, scored by how much they stand out from a steady wrist.
 /// A single pinch is one spike after a steady wrist, scored the same way.
+/// The finger leaving makes a spike too. It pushes the wrist another way than the pinch did,
+/// so its waveform is not alike.
 /// No Apple-only frameworks, so it can be tested on its own.
 struct PinchDetector {
     enum Pinch: String { case single, double }
@@ -27,7 +29,10 @@ struct PinchDetector {
         fileprivate var singleScore: Double { [2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5][step + 3] }
     }
 
-    private struct Point { var time = 0.0, jolt = 0.0, spin = 0.0 }
+    private struct Point {
+        var time = 0.0, jolt = 0.0, spin = 0.0
+        var push = SIMD3<Double>()          // change of acceleration since the last sample
+    }
 
     private static let floor = 0.06
     private static let gap = 0.09...0.25
@@ -46,7 +51,7 @@ struct PinchDetector {
     private var last: [(time: Double, x: Double, y: Double, z: Double)] = []
     private var readyAt = -Double.infinity
     private var ignored = (from: 0.0, to: 0.0)
-    private var lastSingle = (time: -Double.infinity, jolt: 0.0)
+    private var lastSingle = (time: -Double.infinity, jolt: 0.0, wave: [SIMD3<Double>]())
 
     init(gesture: Gesture = .both, single: Sensitivity = Sensitivity(), double: Sensitivity = Sensitivity()) {
         self.gesture = gesture
@@ -62,6 +67,7 @@ struct PinchDetector {
     mutating func add(time: Double, ax: Double, ay: Double, az: Double,
                       gx: Double, gy: Double, gz: Double) -> Pinch? {
         var p = Point(time: time, jolt: 0, spin: (gx * gx + gy * gy + gz * gz).squareRoot())
+        if let l = last.last, time - l.time < 0.04 { p.push = SIMD3(ax - l.x, ay - l.y, az - l.z) }
         if last.count == 2, time - last[0].time < 0.04 {
             let x = ax - 2 * last[1].x + last[0].x
             let y = ay - 2 * last[1].y + last[0].y
@@ -112,7 +118,9 @@ struct PinchDetector {
             - 0.262 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
             - 0.756 * log(spin + 0.05)
         guard spin <= Self.maxSpin && score >= single.singleScore || follows(a) else { return false }
-        lastSingle = (spike.time, spike.jolt)
+        // The finger leaving, not another pinch.
+        if spike.time - lastSingle.time < 0.7, spike.jolt < lastSingle.jolt, likeness(lastSingle.wave, a) < 0.2 { return false }
+        lastSingle = (spike.time, spike.jolt, wave(a))
         readyAt = spike.time + (gesture == .both ? Self.singleRefractory : Self.loneRefractory)
         return true
     }
@@ -123,6 +131,17 @@ struct PinchDetector {
         gesture == .single && points[a].time - lastSingle.time < 0.8
             && points[a].jolt >= max(0.15, 0.6 * lastSingle.jolt)
             && peak((a - 6)..<(a + 6), \.spin) <= 1.5
+    }
+
+    private func wave(_ i: Int) -> [SIMD3<Double>] { points[(i - 3)...(i + 4)].map(\.push) }
+
+    /// How alike the movement around spike `b` is to an earlier one: 1 the same, -1 the opposite.
+    private func likeness(_ first: [SIMD3<Double>], _ b: Int) -> Double {
+        func dot(_ u: [SIMD3<Double>], _ v: [SIMD3<Double>]) -> Double { zip(u, v).reduce(0) { $0 + ($1.0 * $1.1).sum() } }
+        return (-2...2).map { shift in
+            let second = wave(b + shift)
+            return dot(first, second) / (dot(first, first) * dot(second, second) + 1e-12).squareRoot()
+        }.max { abs($0) < abs($1) } ?? 0
     }
 
     private func strongerFollows(_ a: Int) -> Bool {
@@ -139,16 +158,19 @@ struct PinchDetector {
         let first = points[a]
         guard first.time >= readyAt, isSpike(a) else { return false }
         var best: (score: Double, time: Double)?
-        for b in (a + 8)..<(points.count - 5) {
+        for b in (a + 8)..<(points.count - 6) {
             let gap = points[b].time - first.time
             guard Self.gap.contains(gap), isSpike(b),
                   points[b].jolt >= rebound(gap) * first.jolt,
                   peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin else { continue }
+            // A weaker spike that does not look like the first is the finger leaving.
+            if points[b].jolt < 0.7 * first.jolt, likeness(wave(a), b) < 0.4 { continue }
             let s = score(a, b, gap)
             if best == nil || s > best!.score { best = (s, points[b].time) }
         }
         guard let best, best.score >= self.double.doubleScore else { return false }
         readyAt = best.time + Self.refractory
+        lastSingle.time = -.infinity
         return true
     }
 

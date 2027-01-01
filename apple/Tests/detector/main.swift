@@ -46,6 +46,13 @@ let quick = stride(from: 1.0, to: 3.9, by: 0.32).map { ($0, 0.3) }
 expect(count(0, .single, spikes: quick), quick.count, "single mode: quick pinches all count")
 expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.32)], noise: 0.02), 2, "single mode: restless wrist, an equal pinch follows")
 expect(count(0, .single, spikes: [(1, 0.5), (1.4, 0.16)], noise: 0.02), 1, "single mode: restless wrist, a weak shake does not count")
+// A finger pressing and leaving again: the second bump points the other way.
+let leaving = [(1.0, 0.4), (1.16, -0.2)], again = [(1.0, 0.4), (1.16, 0.2)]
+expect(count(0, .both, spikes: leaving, only: .double), 0, "both mode: a finger leaving is not a second pinch")
+expect(count(0, .both, spikes: leaving, only: .single), 1, "both mode: it leaves one single")
+expect(count(0, .both, spikes: again, only: .double), 1, "both mode: a weaker second pinch is still a double")
+expect(count(0, .single, spikes: [(1, 0.4), (1.4, -0.3)]), 1, "single mode: a finger leaving later does not count")
+expect(count(0, .single, spikes: [(1, 0.4), (1.4, 0.3)]), 2, "single mode: another pinch does")
 var own = PinchDetector(gesture: .single), heard = 0
 own.ignore(from: 0.95, to: 1.05)
 for i in 0..<300 {

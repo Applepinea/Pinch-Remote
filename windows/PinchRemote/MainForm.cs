@@ -37,15 +37,12 @@ sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.None;
         Text = "Pinch Remote";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        BackColor = view.DefaultBackgroundColor = Dark ? Color.FromArgb(28, 26, 39) : Color.FromArgb(227, 225, 234);
+        BackColor = view.DefaultBackgroundColor = Color.FromArgb(227, 225, 236);
         Controls.Add(view);
         Load += async (_, _) => await Open();
         timer.Tick += (_, _) => Push();
         FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); };
     }
-
-    static bool Dark => Microsoft.Win32.Registry.GetValue(
-        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
     async Task Open()
     {
@@ -117,12 +114,13 @@ sealed class MainForm : Form
         {
             sized = true;
             var room = Screen.FromHandle(Handle).WorkingArea;
-            var want = LogicalToDeviceUnits(new Size(1180, 740));
-            MinimumSize = LogicalToDeviceUnits(new Size(760, 520));
+            var want = LogicalToDeviceUnits(new Size(1440, 842));
+            MinimumSize = LogicalToDeviceUnits(new Size(900, 540));
             Size = new(Math.Min(want.Width, room.Width * 9 / 10), Math.Min(want.Height, room.Height * 9 / 10));
             Location = new(room.X + (room.Width - Width) / 2, room.Y + (room.Height - Height) / 2);
         }
-        var dark = Dark ? 1 : 0;
+        // The page is a light drawing; so is the frame around it.
+        var dark = 0;
         _ = DwmSetWindowAttribute(Handle, 20, ref dark, 4);
     }
 

@@ -52,6 +52,10 @@ phone() {
     xcrun simctl terminate "$udid" app.pinchremote 2>/dev/null || true
     sleep 4; xcrun simctl io "$udid" screenshot "build/screens/home-$look.png" >/dev/null 2>&1
   done
+  # The icon, on the real home screen. Pictures go into the result bundle.
+  xcodebuild test -project PinchRemote.xcodeproj -scheme HomeTests -destination "id=$udid" -derivedDataPath build/home \
+    -resultBundlePath build/home.xcresult CODE_SIGN_IDENTITY=- ARCHS=x86_64 2>&1 | grep -E 'error|Test Case|TEST|XCTAssert|failed' | tail -30 || true
+  xcrun xcresulttool export attachments --path build/home.xcresult --output-path build/screens/home || true
 }
 if [ "$1" = phone ]; then phone; [ ! -e build/crashed ]; exit; fi
 face "$1"

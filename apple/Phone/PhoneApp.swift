@@ -62,9 +62,18 @@ private enum Look {
     static let accent = pick(Palette.purple, Palette.lavender)
 }
 
+/// The home screen decides between light and dark by itself, unless one is chosen here.
+private enum AppIcon: String, CaseIterable {
+    case auto = "自动", light = "浅色", dark = "深色"
+
+    var file: String? { self == .auto ? nil : self == .light ? "IconLight" : "IconDark" }
+    static var current: AppIcon { allCases.first { $0.file == UIApplication.shared.alternateIconName } ?? .auto }
+}
+
 struct ConfigView: View {
     @EnvironmentObject private var model: PhoneModel
     @State private var picking: Slot?
+    @State private var icon = AppIcon.current
 
     var body: some View {
         NavigationStack {
@@ -93,6 +102,11 @@ struct ConfigView: View {
                     Text("越灵敏越容易误触。官方双击更稳，但慢约 1 秒，只在亮屏时有效。")
                 }
                 Section { choices("震动", $model.settings.haptic) }
+                Section {
+                    Picker("图标", selection: $icon) { ForEach(AppIcon.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                } footer: {
+                    Text("自动：跟随主屏幕的图标外观。")
+                }
                 }
                 .listRowBackground(Look.card)
             }
@@ -103,6 +117,12 @@ struct ConfigView: View {
         }
         .foregroundStyle(Look.ink)
         .tint(Look.accent)
+        .onChange(of: icon) { _, new in
+            guard new != .current else { return }
+            UIApplication.shared.setAlternateIconName(new.file) { _ in
+                DispatchQueue.main.async { icon = .current }
+            }
+        }
     }
 
     /// The same two keys as on the watch; tap one to change it.
