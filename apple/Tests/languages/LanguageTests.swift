@@ -40,7 +40,12 @@ final class LanguageTests: XCTestCase {
             for demo in ["pairing", "searching", "gyro"] { open(language, ["-demo", demo]); try look(language, "main-\(demo)") }
             for page in ["settings", "slot", "keyboard", "gamepad", "gyro", "crown", "pinch", "haptic", "pair"] {
                 open(language, ["-demo", "ready", "-page", page])
-                try look(language, page, expect: page == "settings" || page == "crown" ? crown : nil)
+                try look(language, page, expect: page == "crown" ? crown : nil)
+                // A list only has what is on the screen.
+                if ["settings", "gyro", "pinch"].contains(page) {
+                    for _ in 0..<2 { app.swipeUp() }
+                    try look(language, "\(page)-end")
+                }
             }
             #else
             open(language)
