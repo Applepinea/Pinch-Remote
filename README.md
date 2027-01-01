@@ -11,7 +11,7 @@
 
 用 Apple Watch 单手控制 Windows 电脑
 
-[下载](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [安装](#安装) · [常见问题](#常见问题)
+[下载](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [安装](#安装)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 手表和电脑直接用蓝牙连，不经过服务器，也不用带手机。屏幕变暗以后照样能用。
 
-![电脑端窗口，手表按了什么，对应的键就会亮](docs/images/pc.png)
+![电脑端主窗口](docs/images/pc.png)
 
 电脑程序平时待在托盘里。打开窗口能看到手表连没连上、刚才按了什么。
 
@@ -29,10 +29,10 @@
 
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="主界面，点屏幕和捏手指一样"><br>主界面，点屏幕和捏手指一样</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="再给“捏两下”设一个键"><br>再给“捏两下”设一个键</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="在手表上就能改设置"><br>在手表上就能改设置</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="表冠不止能滚动"><br>表冠不止能滚动</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="主界面"><br>主界面</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="主界面（双键）"><br>主界面（双键）</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="设置"><br>设置</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="表冠功能"><br>表冠功能</td>
 </tr>
 </table>
 
@@ -62,6 +62,7 @@
 - Apple Watch，watchOS 11 或更新
 - iPhone，iOS 18 或更新
 - Windows 10 2004 或更新的电脑，带蓝牙
+- 电脑窗口要用 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 显示，Windows 11 自带
 - 想当手柄用，还要装 [ViGEmBus 驱动](https://github.com/nefarius/ViGEmBus/releases)。它已经停止更新，只用键盘鼠标就不用装
 
 ## 安装
@@ -101,20 +102,6 @@
 - 没配对过的设备不能控制电脑，所有命令都加密。
 - 断线、暂停或退出时，电脑会松开所有按键和摇杆，不会卡键。
 - 配对时不核对数字，所以配对打开的那几分钟里，附近的人有可能抢先连上。连上的设备都列在电脑窗口的“设置”里，可以随时移除。
-
-## 常见问题
-
-**WatchBridge 登录不上 Apple ID**
-
-从 2026 年 12 月下旬起，苹果会拒绝一部分第三方签名工具的登录，报 -29004、-22411 或 503，和密码对不对没关系。先更新到最新版，在它的设置里重置 Anisette 状态或换一个 Anisette 服务器，重启后再试。别连续反复试，隔几小时再来。进展看[它的问题页](https://github.com/AdminZachary/WatchBridge/issues)。
-
-**iPhone 图标不跟着深色模式变**
-
-主屏幕图标的颜色是单独的设置：长按主屏幕 → 编辑 → 自定 → 选“自动”或“深色”。也可以在 iPhone 的 Pinch Remote 里固定选浅色或深色。
-
-**电脑窗口是空的**
-
-需要微软的 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，Windows 11 自带。没有它，遥控也照常能用。
 
 ## 自己编译
 

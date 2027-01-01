@@ -11,7 +11,7 @@
 
 Control a Windows PC with one hand, from an Apple Watch
 
-[Download](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [Install](#install) · [FAQ](#faq)
+[Download](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [Install](#install)
 
 </div>
 
@@ -23,7 +23,7 @@ The watch talks to the PC directly over Bluetooth. There is no server, and the p
 
 **The app itself is only in Chinese for now.** The Chinese labels you need are given in brackets below.
 
-![The PC window. Whatever the watch presses lights up](docs/images/pc.png)
+![Main window on the PC](docs/images/pc.png)
 
 The PC program sits in the tray. Open its window to see whether the watch is connected and what it just pressed.
 
@@ -31,10 +31,10 @@ The PC program sits in the tray. Open its window to see whether the watch is con
 
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="Main screen. A tap does the same as a pinch"><br>Main screen. A tap does the same as a pinch</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="With a second key for the double pinch"><br>With a second key for the double pinch</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="Settings, right on the watch"><br>Settings, right on the watch</td>
-<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="The crown can do more than scroll"><br>The crown can do more than scroll</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="Main screen"><br>Main screen</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="Main screen, two keys"><br>Main screen, two keys</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="Settings"><br>Settings</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="Crown functions"><br>Crown functions</td>
 </tr>
 </table>
 
@@ -64,6 +64,7 @@ The phone is only for installing and for settings. Change them here if the watch
 - Apple Watch with watchOS 11 or later
 - iPhone with iOS 18 or later
 - A PC with Bluetooth and Windows 10 version 2004 or later
+- [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) to show the PC window. Windows 11 includes it
 - To use it as a controller, the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases). It is no longer maintained, and you can skip it if you only need keyboard and mouse
 
 ## Install
@@ -103,20 +104,6 @@ All the recordings come from one person, so it may do worse on your wrist. Doubl
 - A device that was never paired cannot control the PC, and every command is encrypted.
 - On disconnect, pause or exit, the PC releases every key and stick. Nothing stays stuck.
 - Pairing does not ask you to compare a code, so someone nearby could get in first during the minutes it is open. Every paired device is listed in the PC window's settings, where you can remove it.
-
-## FAQ
-
-**WatchBridge can't sign in to my Apple ID**
-
-Since late December 2026 Apple has been refusing some third-party signing tools with -29004, -22411 or 503, whether or not the password is right. Update WatchBridge, reset its Anisette state or switch to another Anisette server in its settings, restart it and try again. Don't keep retrying; wait a few hours. See [its issues](https://github.com/AdminZachary/WatchBridge/issues) for news.
-
-**The iPhone icon doesn't follow dark mode**
-
-Home Screen icons have their own setting: hold the Home Screen → Edit → Customize → Automatic or Dark. You can also fix the icon to light or dark inside Pinch Remote on the iPhone.
-
-**The PC window is empty**
-
-It needs Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which comes with Windows 11. The remote works without it.
 
 ## Building it yourself
 
