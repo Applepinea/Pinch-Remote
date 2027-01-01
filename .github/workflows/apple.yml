@@ -56,6 +56,7 @@ jobs:
           # Both home screen icons must really be in there.
           xcrun assetutil --info "$app/Assets.car" > build/icons.json
           grep -c UIAppearanceDark build/icons.json
+          python3 -c 'import json; [print(x.get("Name"), x.get("RenditionName"), x.get("Appearance"), x.get("PixelWidth"), x.get("Idiom")) for x in json.load(open("build/icons.json")) if x.get("Name")]'
           plutil -p "$app/Info.plist" | grep -A3 -E 'IconDark|IconLight|CFBundleVersion'
           # Without a new number the system keeps showing the icon it cached.
           test "$(plutil -extract CFBundleVersion raw "$watch/Info.plist")" = "${{ github.run_number }}"

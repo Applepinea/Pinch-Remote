@@ -31,6 +31,7 @@ final class HomeTests: XCTestCase {
         picture("sheet-\(name)")
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1)
         XCUIDevice.shared.press(.home); sleep(2)
+        home.swipeLeft(); sleep(3)
         picture("home-\(name)")
     }
 
@@ -38,17 +39,19 @@ final class HomeTests: XCTestCase {
 
     func testChosenInApp() {
         let app = XCUIApplication()
-        app.launch()
-        for _ in 0..<4 { app.swipeUp() }
-        picture("app-bottom")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "图标")).firstMatch.tap(); sleep(1)
-        picture("app-menu")
-        app.buttons["深色"].firstMatch.tap(); sleep(2)
-        let ok = home.alerts.buttons.firstMatch
-        if ok.waitForExistence(timeout: 5) { ok.tap() } else if app.alerts.buttons.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
-        sleep(1)
-        picture("app-chosen")
-        XCUIDevice.shared.press(.home); sleep(2)
-        picture("home-chosen-dark")
+        for (choice, name) in [("深色", "dark"), ("浅色", "light"), ("自动", "auto")] {
+            app.launch()
+            for _ in 0..<3 { app.swipeUp() }
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "图标")).firstMatch.tap(); sleep(1)
+            app.buttons[choice].firstMatch.tap(); sleep(2)
+            let ok = home.alerts.buttons.firstMatch
+            if ok.waitForExistence(timeout: 4) { ok.tap() } else if app.alerts.buttons.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
+            picture("app-\(name)")
+            XCUIDevice.shared.press(.home); sleep(3)
+            picture("chosen-\(name)")
+            // The home screen may need a while to draw a new icon.
+            sleep(20)
+            picture("chosen-\(name)-late")
+        }
     }
 }
