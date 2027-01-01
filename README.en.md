@@ -31,10 +31,10 @@ The PC program sits in the tray. Open its window to see whether the watch is con
 
 <table>
 <tr>
-<td align="center" valign="top"><img src="docs/images/watch-main.png" width="200" alt="Main screen. A tap does the same as a pinch"><br>Main screen. A tap does the same as a pinch</td>
-<td align="center" valign="top"><img src="docs/images/watch-both.png" width="200" alt="With a second key for the double pinch"><br>With a second key for the double pinch</td>
-<td align="center" valign="top"><img src="docs/images/watch-settings.png" width="200" alt="Settings, right on the watch"><br>Settings, right on the watch</td>
-<td align="center" valign="top"><img src="docs/images/watch-crown.png" width="200" alt="The crown can do more than scroll"><br>The crown can do more than scroll</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="Main screen. A tap does the same as a pinch"><br>Main screen. A tap does the same as a pinch</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="With a second key for the double pinch"><br>With a second key for the double pinch</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="Settings, right on the watch"><br>Settings, right on the watch</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="The crown can do more than scroll"><br>The crown can do more than scroll</td>
 </tr>
 </table>
 

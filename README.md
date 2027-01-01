@@ -29,10 +29,10 @@
 
 <table>
 <tr>
-<td align="center" valign="top"><img src="docs/images/watch-main.png" width="200" alt="主界面，点屏幕和捏手指一样"><br>主界面，点屏幕和捏手指一样</td>
-<td align="center" valign="top"><img src="docs/images/watch-both.png" width="200" alt="再给“捏两下”设一个键"><br>再给“捏两下”设一个键</td>
-<td align="center" valign="top"><img src="docs/images/watch-settings.png" width="200" alt="在手表上就能改设置"><br>在手表上就能改设置</td>
-<td align="center" valign="top"><img src="docs/images/watch-crown.png" width="200" alt="表冠不止能滚动"><br>表冠不止能滚动</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="主界面，点屏幕和捏手指一样"><br>主界面，点屏幕和捏手指一样</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="再给“捏两下”设一个键"><br>再给“捏两下”设一个键</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="在手表上就能改设置"><br>在手表上就能改设置</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="表冠不止能滚动"><br>表冠不止能滚动</td>
 </tr>
 </table>
 
