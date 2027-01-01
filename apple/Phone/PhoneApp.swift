@@ -108,9 +108,9 @@ struct ConfigView: View {
                     Text("自动：跟随主屏幕的图标外观。")
                 }
                 Section {
-                    Link("项目主页和反馈", destination: About.home)
+                    Link(About.address, destination: About.home)
                 } footer: {
-                    Text("版本 \(About.version) · 作者 \(About.author) · \(About.licence)")
+                    Text("版本 \(About.version) · \(About.licence)")
                 }
                 }
                 .listRowBackground(Look.card)

@@ -249,7 +249,7 @@ struct SettingsView: View {
                 row("震动", s.haptic.rawValue, .haptic)
                 NavigationLink("换一台电脑", value: Route.pair)
             } footer: {
-                Text("版本 \(About.version)\n作者 \(About.author)\n\(About.licence)").padding(.top, 8)
+                Text(verbatim: "版本 \(About.version)\n\(About.licence)\n\(About.address)").padding(.top, 8)
             }
         }
     }

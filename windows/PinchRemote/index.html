@@ -65,7 +65,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
   <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
   <label class="row"><input type="checkbox" id="auto"><span>开机自动启动<small>只在托盘里待命，不弹窗口</small></span></label>
   <button id="bpage">在浏览器里看状态</button>
-  <div id="about"><span id="ver"></span><button id="bhome">项目主页和反馈</button></div>
+  <div id="about"><span id="ver"></span><button id="bhome">github.com/Applepinea/Pinch-Remote</button></div>
   <h2>记录</h2><div id="log"></div>
  </aside>
 </main>
@@ -199,7 +199,7 @@ function controls(s){
  if(d!==listed){listed=d;const box=$('devices');box.textContent=s.devices.length?'':'还没有';
   for(const x of s.devices){const r=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');
    r.className='row';n.textContent=x.name;b.textContent='移除';b.onclick=()=>{if(b.dataset.sure)say('forget:'+x.id);else{b.dataset.sure=1;b.textContent='确定移除'}};r.append(n,b);box.append(r)}}
- text('ver',`版本 ${s.version} · 作者 Applepinea · 开源软件，AGPL‑3.0`);$('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
+ text('ver',`版本 ${s.version} · 开源软件，AGPL‑3.0`);$('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
  if(s.rec)record(s.rec);
  const l=s.log.join('\n');if(l!==logged)$('log').textContent=logged=l;
  const c=s.calib;cal=c.phase?{...c,at:performance.now()}:null;
