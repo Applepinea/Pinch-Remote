@@ -94,13 +94,11 @@ struct RemoteView: View {
     var body: some View {
         VStack(spacing: 6) {
             status
+            if shows(.single) { key(.single) }
             if shows(.double) {
-                key(.double)
-                    .handGestureShortcut(.primaryAction, isEnabled: controller.settings.systemDouble && controller.settings.uses(.double))
-            }
-            if shows(.single) {
                 // On its own it is the main key and takes the whole space.
-                key(.single).frame(maxHeight: shows(.double) ? 52 : .infinity)
+                key(.double).frame(maxHeight: shows(.single) ? 52 : .infinity)
+                    .handGestureShortcut(.primaryAction, isEnabled: controller.settings.systemDouble && controller.settings.uses(.double))
             }
             if !shows(.double) && !shows(.single) {
                 Text("还没有选按键，请到设置里选").font(.footnote).frame(maxHeight: .infinity)
@@ -144,7 +142,7 @@ struct RemoteView: View {
     private func shows(_ slot: Slot) -> Bool { controller.settings.uses(slot) && controller.settings[slot] != 0 }
 
     private func key(_ slot: Slot) -> some View {
-        let big = slot == .double || !shows(.double)
+        let big = slot == .single || !shows(.single)
         return Button { controller.activate(slot) } label: {
             Group {
                 if big {
@@ -415,8 +413,8 @@ struct PinchView: View {
                 }
             }
             Section {
-                if controller.settings.uses(.double) { StepSlider(title: Slot.double.rawValue, step: $controller.settings.doubleStep) }
-                if controller.settings.uses(.single) { StepSlider(title: Slot.single.rawValue, step: $controller.settings.singleStep) }
+                if controller.settings.uses(.single) { StepSlider(title: Slot.single.rawValue, step: $controller.settings.singleStep, standard: Settings().singleStep) }
+                if controller.settings.uses(.double) { StepSlider(title: Slot.double.rawValue, step: $controller.settings.doubleStep, standard: Settings().doubleStep) }
             } header: {
                 Text("灵敏度")
             } footer: {
@@ -436,13 +434,14 @@ struct PinchView: View {
 struct StepSlider: View {
     let title: String
     @Binding var step: Int
+    var standard = 0
 
     var body: some View {
         VStack(alignment: .leading) {
             HStack {
                 Text(title)
                 Spacer()
-                Text(stepLabel(step)).foregroundStyle(Palette.lavender)
+                Text(stepLabel(step, standard: standard)).foregroundStyle(Palette.lavender)
             }
             Slider(value: Binding(get: { Double(step) }, set: { step = Int($0.rounded()) }), in: -3...3, step: 1)
         }

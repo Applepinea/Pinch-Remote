@@ -15,7 +15,7 @@ struct PinchDetector {
     /// for a second pinch has passed, about 0.3 s, so that a double is never split.
     enum Gesture: String, CaseIterable, Codable { case double, single, both }
 
-    /// Seven steps, -3 (fewest accidental triggers) to 3 (lightest pinches). 0 is the default.
+    /// Seven steps, -3 (fewest accidental triggers) to 3 (lightest pinches).
     struct Sensitivity: Equatable {
         static let range = -3...3
         let step: Int

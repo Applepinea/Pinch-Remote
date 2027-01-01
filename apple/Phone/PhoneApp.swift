@@ -95,8 +95,8 @@ struct ConfigView: View {
                     Picker("捏合", selection: $model.settings.gesture) {
                         ForEach([PinchDetector.Gesture.both, .double, .single], id: \.self) { Text($0.label).tag($0) }
                     }
-                    if model.settings.uses(.double) { slider("捏两下灵敏度", $model.settings.doubleStep) }
-                    if model.settings.uses(.single) { slider("捏一下灵敏度", $model.settings.singleStep) }
+                    if model.settings.uses(.single) { slider("捏一下灵敏度", $model.settings.singleStep, Settings().singleStep) }
+                    if model.settings.uses(.double) { slider("捏两下灵敏度", $model.settings.doubleStep, Settings().doubleStep) }
                     if model.settings.uses(.double) { Toggle("用苹果官方双击", isOn: $model.settings.systemDouble) }
                 } footer: {
                     Text("越灵敏越容易误触。官方双击更稳，但慢约 1 秒，只在亮屏时有效。")
@@ -149,9 +149,9 @@ struct ConfigView: View {
         Picker(title, selection: value) { ForEach(T.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
     }
 
-    private func slider(_ title: String, _ step: Binding<Int>) -> some View {
+    private func slider(_ title: String, _ step: Binding<Int>, _ standard: Int = 0) -> some View {
         VStack(alignment: .leading) {
-            LabeledContent(title, value: stepLabel(step.wrappedValue))
+            LabeledContent(title, value: stepLabel(step.wrappedValue, standard: standard))
             Slider(value: Binding(get: { Double(step.wrappedValue) }, set: { step.wrappedValue = Int($0.rounded()) }), in: -3...3, step: 1)
         }
     }

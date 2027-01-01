@@ -31,11 +31,13 @@ enum Crown: String, CaseIterable, Codable {
 struct Settings: Codable, Equatable {
     /// Key codes; 0 is none.
     var doubleKey: UInt16 = 0
-    var singleKey: UInt16 = 0x20
+    var singleKey: UInt16 = 0x101
     var haptic = Haptic.crisp
     var gesture = PinchDetector.Gesture.both
-    var singleStep = 0
-    var doubleStep = 0
+    /// Chosen by use: letting go of a quick pinch looks much like a light second one, so doubles
+    /// have to be firm, while singles may be light.
+    var singleStep = 3
+    var doubleStep = -3
     /// Use the watchOS double tap while the screen is lit. It does not work while dimmed,
     /// so our own recogniser always covers that.
     var systemDouble = false
@@ -82,4 +84,4 @@ extension PinchDetector.Gesture {
     }
 }
 
-func stepLabel(_ n: Int) -> String { n == 0 ? "默认" : n > 0 ? "+\(n)" : "\(n)" }
+func stepLabel(_ n: Int, standard: Int = 0) -> String { (n > 0 ? "+\(n)" : "\(n)") + (n == standard ? "（默认）" : "") }
