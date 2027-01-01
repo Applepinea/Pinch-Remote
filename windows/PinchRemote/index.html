@@ -40,10 +40,11 @@ footer{border-top:calc(5*var(--u)) solid var(--line);padding:calc(41*var(--u)) c
 #more h2{font-size:14px;margin:4px 0 0}.row{display:flex;align-items:center;gap:10px}.row span{flex:1;min-width:0;overflow-wrap:anywhere}
 .row button{padding:2px 12px}.two button{flex:1;padding:7px 0}label.row{cursor:pointer;align-items:flex-start}input{accent-color:var(--on);width:17px;height:17px;margin:2px 0 0}
 small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:#6f6c7c;white-space:pre-wrap;overflow-wrap:anywhere}
-#cal{position:fixed;inset:0;background:var(--back);display:grid;place-items:center;text-align:center;overflow:hidden}
-#cal .say{position:absolute;top:7%;left:20px;right:20px}#cal .say b{font-size:26px;display:block}#cal .say p{margin:6px 0 0;font-size:16px;color:#6f6c7c}
+#cal,#rec{position:fixed;inset:0;background:var(--back);display:grid;place-items:center;text-align:center;overflow:hidden}
+#cal .say,#rec .say{position:absolute;top:7%;left:20px;right:20px}#cal .say b,#rec .say b{font-size:26px;display:block}#cal .say p,#rec .say p{margin:6px 0 0;font-size:16px;color:#6f6c7c}
 #dot{position:absolute;left:50%;top:54%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--on);border:2px solid var(--line)}
-#cal .go{position:absolute;bottom:7%;left:0;right:0;display:flex;gap:12px;justify-content:center}#cal .go button{padding:9px 26px;font-size:16px}
+#cal .go,#rec .go{position:absolute;bottom:7%;left:0;right:0;display:flex;gap:12px;justify-content:center}#cal .go button,#rec .go button{padding:9px 26px;font-size:16px}
+#rec .say b{font-size:38px}#rec .say p{font-size:19px}#rring{width:min(34vh,34vw);height:min(34vh,34vw);border:6px solid var(--line);border-radius:50%;display:grid;place-items:center;font-size:min(9vh,9vw);font-weight:700;font-variant-numeric:tabular-nums}#rring.hit{background:#624aa8;color:#fff}#rec .low{position:absolute;bottom:18%;left:20px;right:20px;margin:0;font-size:16px}#rsaid{font-weight:700}
 </style>
 <header>
  <h1>PINCH-REMOTE<span>接收端</span></h1>
@@ -59,7 +60,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
  <aside id="more" hidden>
   <h2>已配对的手表</h2><div id="devices"></div>
   <h2>指针校准</h2><div class="row"><span id="kept"></span><button id="bclear">重置校准</button></div>
-  <h2>录动作</h2><div class="row"><span id="rsay"></span><button id="rnext">开始录</button></div><button id="rstop" hidden>停止录制</button>
+  <h2>录动作</h2><div class="row"><span>捏合认不准时，录下来用来改进。只存在这台电脑</span><button id="ropen">打开</button></div>
   <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
   <label class="row"><input type="checkbox" id="auto"><span>开机自动启动<small>只在托盘里待命，不弹窗口</small></span></label>
   <button id="bpage">在浏览器里看状态</button>
@@ -67,6 +68,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
  </aside>
 </main>
 <footer><div id="bar"><span id="last">最近输入：无</span><span>|</span><span id="wheel">滚轮 0</span><span>|</span><span id="move">指针 0, 0</span><span>|</span><span id="count">共 0 次</span></div></footer>
+<div id="rec" hidden role="dialog" aria-label="录动作"><div class="say"><b id="rtitle"></b><p id="rpose"></p><p id="rhint"></p></div><div id="rring"></div><p class="low"><span id="rsaid"></span><br><span id="rprog"></span></p><div class="go"><button id="rgo"></button><button id="ragain">上一段没录好，重录</button><button id="rclose">关闭</button></div></div>
 <div id="cal" hidden role="dialog" aria-label="校准指针"><div class="say"><b id="ctitle"></b><p id="chint"></p></div><div id="dot"></div>
  <div class="go"><button class="main" id="ckeep">保存</button><button id="cagain">重新校准</button><button id="creset">重置为默认方向</button><button id="cstop">取消</button></div></div>
 <script>
@@ -196,17 +198,33 @@ function controls(s){
   for(const x of s.devices){const r=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');
    r.className='row';n.textContent=x.name;b.textContent='移除';b.onclick=()=>{if(b.dataset.sure)say('forget:'+x.id);else{b.dataset.sure=1;b.textContent='确定移除'}};r.append(n,b);box.append(r)}}
  $('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
- const r=s.rec;if(r){text('rsay',(r.say||'捏合总是认不准时用，只存在这台电脑')+(r.seconds?'（已录 '+r.seconds+' 秒）':''));text('rnext',r.next);$('rstop').hidden=!r.on}
+ if(s.rec)record(s.rec);
  const l=s.log.join('\n');if(l!==logged)$('log').textContent=logged=l;
  const c=s.calib;cal=c.phase?{...c,at:performance.now()}:null;
  $('cal').hidden=!cal;if(cal){words(s);if(!running)frame()}
 }
-$('rnext').onclick=()=>say('rec-next');$('rstop').onclick=()=>say('rec-stop');
+$('ropen').onclick=()=>{menu(false);say('rec-open')};$('rclose').onclick=()=>say('rec-close');$('rgo').onclick=()=>say('rec-toggle');$('ragain').onclick=()=>say('rec-again');
 $('bpause').onclick=()=>say('pause');$('bpair').onclick=()=>say(s&&s.pairing?'unpair':'pair');
 $('bmore').onclick=()=>menu($('more').hidden);
 $('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bclear').onclick=()=>say('calib-clear');$('creset').onclick=()=>{say('calib-clear');say('calib-stop')};
 $('bcal').onclick=$('cagain').onclick=()=>say('calib-start');$('cstop').onclick=()=>say('calib-stop');$('ckeep').onclick=()=>say('calib-keep');
-addEventListener('keydown',e=>{if(e.key=='Escape'){if(cal)say('calib-stop');else menu(false)}});
+addEventListener('keydown',e=>{if(rec&&e.key==' '&&!(rec.daily&&rec.phase!='idle')){e.preventDefault();if(!e.repeat)say('rec-toggle')}if(e.key=='Escape'){if(rec)say('rec-close');else if(cal)say('calib-stop');else menu(false)}});
+// ---- recording
+let rec=null,tone=null,unhit=0;
+function beep(n,hz=880){try{tone??=new AudioContext();tone.resume();for(let i=0;i<n;i++){const o=tone.createOscillator(),g=tone.createGain(),t=tone.currentTime+i*.14;o.frequency.value=hz;g.gain.setValueAtTime(.25,t);g.gain.setTargetAtTime(0,t+.07,.01);o.connect(g).connect(tone.destination);o.start(t);o.stop(t+.13)}}catch{}}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}catch{}}
+function record(r){const o=rec,on=r.phase!='closed';rec=on?r:null;$('rec').hidden=!on;
+ if(!on){if(o)speechSynthesis.cancel();return}
+ if(r.phase=='count'&&(o?.phase!='count'||o.title!=r.title))speak(r.pose+'。'+r.title);
+ if(r.said&&r.said!=o?.said)speak(r.said);
+ if(r.phase=='done'&&o&&o.phase!='done')speak(r.title);
+ if(r.cue&&r.cue!=o?.cue){beep(r.twice?2:1);$('rring').classList.add('hit');clearTimeout(unhit);unhit=setTimeout(()=>$('rring').classList.remove('hit'),450)}
+ if(o?.phase=='run'&&r.phase!='run'){beep(1,440);$('rring').classList.remove('hit')}
+ const two=n=>String(n).padStart(2,'0');
+ text('rtitle',r.title);text('rpose',r.pose);text('rhint',r.hint);text('rsaid',r.said);
+ text('rring',r.phase=='done'?'完成':r.phase=='idle'?(r.daily?r.minutes+' 分钟':r.cues+' 次'):r.phase=='count'?r.left:r.daily?Math.floor(r.left/60)+':'+two(r.left%60):r.cue+'/'+r.cues);
+ text('rprog',r.phase=='run'&&!r.daily?'听到提示音或圆圈变色再捏':`第 ${r.round} 次录制，共 2 次 · 已完成 ${r.done}/${r.of} 段`);
+ text('rgo',r.phase=='idle'?'开始（空格）':r.daily?'停下':'停下（空格）');$('rgo').hidden=r.phase=='done';$('ragain').hidden=!r.again||r.phase=='run'||r.phase=='count'}
 // ---- calibration
 function words(s){const p=cal.phase,W={ready:['准备：用最舒服的姿势伸手','像拿着遥控器那样。跟着圆点移动，不用捏'],horizontal:['跟着圆点左右移动','手怎么顺怎么来'],vertical:['跟着圆点上下移动','手怎么顺怎么来'],
  done:['试一试：用手移动圆点','顺手就保存，不顺手可以重来或取消'],failed:['没有跟上圆点','手表要停在主界面，手跟着圆点来回移动，再试一次']}[p];

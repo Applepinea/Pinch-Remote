@@ -1,7 +1,7 @@
 namespace PinchRemote;
 
 /// Recent lines for the window, and a small file for troubleshooting. No keys or addresses.
-static class Log
+public static class Log
 {
     public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinchRemote");

@@ -158,7 +158,7 @@ sealed class TrayApp : ApplicationContext
         SystemEvents.PowerModeChanged -= Interrupted;
         SystemEvents.SessionEnding -= Interrupted;
         engine.Paused = true;
-        recorder.Stop();
+        recorder.Close();
         radio.Dispose();
         web.Dispose();
         tick.Dispose();

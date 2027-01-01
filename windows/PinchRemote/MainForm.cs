@@ -41,7 +41,7 @@ sealed class MainForm : Form
         Controls.Add(view);
         Load += async (_, _) => await Open();
         timer.Tick += (_, _) => Push();
-        FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); app.Recorder.Stop(); };
+        FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); app.Recorder.Close(); };
     }
 
     async Task Open()
@@ -82,6 +82,7 @@ sealed class MainForm : Form
         s["auto"] = auto;
         s["log"] = new JsonArray([.. Log.Recent().Take(60).Select(l => (JsonNode)l)]);
         s["calib"] = JsonSerializer.SerializeToNode(app.Pointing.State());
+        app.Recorder.Tick();
         s["rec"] = JsonSerializer.SerializeToNode(app.Recorder.State());
         var now = s.ToJsonString();
         if (now == sent) return;
@@ -101,9 +102,11 @@ sealed class MainForm : Form
             case "wifi": app.SetWifi(value == "1"); break;
             case "auto": Autostart.On = value == "1"; auto = Autostart.On; break;
             case "page": app.OpenPage(); break;
-            case "rec-next": app.Recorder.Next(); break;
-            case "rec-stop": app.Recorder.Stop(); break;
-            case "calib-start": app.Recorder.Stop(); app.Pointing.Start(); break;
+            case "rec-open": app.Pointing.Stop(); app.Recorder.Open(); break;
+            case "rec-close": app.Recorder.Close(); break;
+            case "rec-toggle": app.Recorder.Toggle(); break;
+            case "rec-again": app.Recorder.Again(); break;
+            case "calib-start": app.Recorder.Close(); app.Pointing.Start(); break;
             case "calib-stop": app.Pointing.Stop(); break;
             case "calib-keep": app.Pointing.Keep(); break;
             case "calib-clear": app.Pointing.Clear(); break;

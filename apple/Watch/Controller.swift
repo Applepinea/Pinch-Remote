@@ -63,6 +63,8 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private var recording = false
     /// Raw motion not sent yet, and the time of its last sample in ms.
     private var rawSize = 1
+    /// While recording nothing is sent, and our own haptics would spoil the motion. Main only.
+    private var quiet = false
     private var raw = (data: Data(), count: 0, at: UInt32(0))
     /// Pointer movement not sent yet: dx, dy for every 10 ms.
     private var moves: [Int16] = []
@@ -93,6 +95,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
             self.recording = on
             self.raw = (Data(), 0, 0)
             self.rawSize = 1    // answers the PC at once
+            DispatchQueue.main.async { self.quiet = on }
         }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
@@ -198,7 +201,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
             self.queue.async { self.link.hold([code]) }
         }
         touch = (slot, code, beat)
-        if let h = settings.haptic.type { buzz(h) }
+        if let h = settings.haptic.type, !quiet { buzz(h) }
         fades += 1
         lit = slot
     }
@@ -228,7 +231,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     func fire(_ slot: Slot) {
         let code = settings[slot]
         // No haptic means nothing was sent.
-        guard code != 0, status == .ready else { return }
+        guard code != 0, status == .ready, !quiet else { return }
         queue.async { self.link.tap(code) }
         if let h = settings.haptic.type { buzz(h) }
         lit = slot

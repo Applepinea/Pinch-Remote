@@ -9,7 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- Portable parts of the Windows app. -->
-    <Compile Include="../PinchRemote/Web.cs;../PinchRemote/Log.cs;../PinchRemote/Activity.cs" />
+    <Compile Include="../PinchRemote/Web.cs;../PinchRemote/Log.cs;../PinchRemote/Activity.cs;../PinchRemote/Recorder.cs" />
     <EmbeddedResource Include="../PinchRemote/index.html" LogicalName="index.html" />
     <None Include="../../docs/vectors.txt" Link="vectors.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../PinchRemote.Core/PinchRemote.Core.csproj" />

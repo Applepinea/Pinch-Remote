@@ -312,6 +312,77 @@ public class CoreTests
         Assert.Equal("捏合 双击 力度 0.30，第二下 160 毫秒 强度 0.50 相似 -0.50 分 2.1", said);
     }
 
+    [Fact] public void A_guided_recording_saves_whole_sections_and_continues_where_it_stopped()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"pinch-{Guid.NewGuid():N}");
+        var w = Paired();
+        var r = new PinchRemote.Recorder(server, dir, () => now, new Random(1));
+        System.Text.Json.Nodes.JsonNode S() => System.Text.Json.JsonSerializer.SerializeToNode(r.State())!;
+        string Phase() => (string)S()["phase"]!;
+        uint t = 0;
+        // 100 samples a second in packets of five.
+        void Run(int ms, bool sending = true)
+        {
+            for (var end = now + ms; now < end;)
+            {
+                now += 50;
+                var d = new byte[4 + 5 * 14];
+                BitConverter.TryWriteBytes(d, t);
+                for (var i = 0; i < 5; i++) d[4 + i * 14] = 10;
+                t += 50;
+                if (sending) w.Raw(FrameType.Motion, d);
+                r.Tick();
+            }
+        }
+        void Until(string title) { for (var i = 0; i < 400 && (string)S()["title"]! != title; i++) Run(500); Assert.Equal(title, (string)S()["title"]!); }
+        string[] Files() => Directory.Exists(dir) ? [.. Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Order()] : [];
+        try
+        {
+            Assert.Equal("closed", Phase());
+            r.Open();
+            Assert.Equal("idle", Phase());
+            r.Toggle();
+            Assert.Equal("count", Phase());
+            Run(8200);
+            Assert.Equal("run", Phase());
+            Assert.Equal(["unfinished.csv"], Files());
+            // The next section follows by itself.
+            Until("正常捏一下");
+            Assert.Equal("count", Phase());
+            Assert.Equal(["1-01-desk-single-light.csv"], Files());
+            var lines = File.ReadAllLines(Path.Combine(dir, "1-01-desk-single-light.csv"));
+            Assert.Equal(8, lines.Count(l => l.StartsWith("# cue ")));
+            Assert.Empty(keys.Log);
+            // Losing the watch drops only the unfinished section.
+            Run(6000);
+            Assert.Equal("run", Phase());
+            Run(2500, sending: false);
+            Assert.Equal("idle", Phase());
+            Assert.Contains("断了", (string)S()["said"]!);
+            Assert.Equal(["1-01-desk-single-light.csv"], Files());
+            // Another day.
+            r.Close();
+            Assert.Null(server.Recording);
+            r.Open();
+            Assert.Equal("正常捏一下", (string)S()["title"]!);
+            r.Again();
+            Assert.Equal("轻轻捏一下", (string)S()["title"]!);
+            Assert.Empty(Files());
+            Run(200);
+            r.Toggle();
+            Until("随便活动，但不要捏");
+            Assert.Equal("idle", Phase());      // waits for the person
+            Assert.Equal(5, Files().Length);
+            r.Toggle();
+            Run(307_000);
+            Assert.Equal("run", Phase());
+            Run(2000);
+            Assert.Equal("idle", Phase());
+            Assert.Equal(6, (int)S()["done"]!);
+        }
+        finally { r.Close(); if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
     [Fact] public void While_recording_motion_is_kept_and_nothing_reaches_windows()
     {
         var w = Paired();
