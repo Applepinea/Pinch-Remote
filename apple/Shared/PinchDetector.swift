@@ -25,9 +25,7 @@ struct PinchDetector {
         }
 
         // Scores a pinch must reach. Chosen from recordings; see docs/PROBE_RESULTS.md.
-        fileprivate var doubleScore: Double { [3.0, 2.6, 2.35, 2.1, 1.7, 1.25, 0.9][step + 3] }
-        /// A second spike weaker than `weak` times the first must look at least this much like it.
-        fileprivate var alike: (weak: Double, least: Double) { step < 0 ? (0.85, 0.5) : (0.7, 0.4) }
+        fileprivate var doubleScore: Double { [2.6, 2.45, 2.3, 2.1, 1.7, 1.25, 0.9][step + 3] }
         fileprivate var singleScore: Double { [2.0, 1.75, 1.5, 1.25, 1.0, 0.75, 0.5][step + 3] }
     }
 
@@ -47,7 +45,10 @@ struct PinchDetector {
     private static let floor = 0.06
     private static let gap = 0.09...0.25
     private static let singleFloor = 0.10
-    private static let maxSpin = 1.1        // rad/s; a turning wrist is not a pinch
+    /// rad/s. A wrist that turns before the spike is not pinching, but a firm pinch turns it too.
+    private static let maxSpin = (before: 1.1, during: 2.0)
+    /// A second spike weaker than `weak` times the first must look at least this much like it.
+    private static let alike = (weak: 0.7, least: 0.4)
     private static let refractory = 0.6
     private static let loneRefractory = 0.28
     private static let singleRefractory = 0.4
@@ -118,6 +119,8 @@ struct PinchDetector {
         points[range].map { $0[keyPath: key] }.max() ?? 0
     }
 
+    private func steady(_ a: Int) -> Bool { peak((a - 18)..<(a - 3), \.spin) <= Self.maxSpin.before }
+
     private mutating func checkSingle(_ a: Int) -> Bool {
         let spike = points[a]
         guard spike.time >= readyAt, spike.jolt >= Self.singleFloor, isSpike(a) else { return false }
@@ -126,8 +129,8 @@ struct PinchDetector {
             + 2.200 * log(spike.jolt)
             - 1.327 * log(median((a - 18)..<(a - 3)) + 0.003)
             - 0.262 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
-            - 0.756 * log(spin + 0.05)
-        guard spin <= Self.maxSpin && score >= single.singleScore || follows(a) else { return false }
+            - 0.756 * log(min(spin, Self.maxSpin.before) + 0.05)
+        guard steady(a) && spin <= Self.maxSpin.during && score >= single.singleScore || follows(a) else { return false }
         // The finger leaving, not another pinch.
         if spike.time - lastSingle.time < 0.7, spike.jolt < lastSingle.jolt, likeness(lastSingle.wave, a) < 0.2 { return false }
         lastSingle = (spike.time, spike.jolt, wave(a))
@@ -169,16 +172,17 @@ struct PinchDetector {
         let first = points[a]
         guard first.time >= readyAt, isSpike(a) else { return false }
         trace = Trace(jolt: first.jolt)
+        guard steady(a) else { return false }
         var best: (score: Double, time: Double)?
         for b in (a + 8)..<(points.count - 6) {
             let gap = points[b].time - first.time
             guard Self.gap.contains(gap), isSpike(b),
                   points[b].jolt >= rebound(gap) * first.jolt,
-                  peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin else { continue }
+                  peak((a - 18)..<(b + 1), \.spin) <= Self.maxSpin.during else { continue }
             // A weaker spike that does not look like the first is the finger leaving.
             let s = score(a, b, gap), ratio = points[b].jolt / first.jolt, like = likeness(wave(a), b)
             if trace.gap == 0 || s > trace.score { trace = Trace(jolt: first.jolt, gap: gap, ratio: ratio, likeness: like, score: s) }
-            if ratio < self.double.alike.weak, like < self.double.alike.least { continue }
+            if ratio < Self.alike.weak, like < Self.alike.least { continue }
             if best == nil || s > best!.score { best = (s, points[b].time) }
         }
         guard let best, best.score >= self.double.doubleScore else { return false }
@@ -196,7 +200,7 @@ struct PinchDetector {
             - 1.602 * log(median((a - 18)..<(a - 3)) + 0.003)
             - 0.386 * log(peak((a - 25)..<(a - 3), \.jolt) + 0.01)
             + 0.647 * log(median((a + 4)..<max(a + 5, b - 3)) + 0.005)
-            - 1.003 * log(peak((a - 18)..<(b + 1), \.spin) + 0.05)
+            - 1.003 * log(min(peak((a - 18)..<(b + 1), \.spin), Self.maxSpin.before) + 0.05)
             - 0.879 * abs(gap - 0.18) * 10
     }
 }

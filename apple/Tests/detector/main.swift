@@ -2,7 +2,7 @@ import Foundation
 
 // Built with swiftc together with PinchDetector.swift; no Xcode test host needed.
 func count(_ step: Int = 0, _ gesture: PinchDetector.Gesture = .double, spikes: [(Double, Double)],
-           spin: Double = 0.1, noise: Double = 0.001, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
+           spin: Double = 0.1, turn: (Double, from: Double, to: Double)? = nil, noise: Double = 0.001, seconds: Double = 4, dropFrom: Double = .infinity, only: PinchDetector.Pinch? = nil) -> Int {
     var d = PinchDetector(gesture: gesture, single: .init(step), double: .init(step))
     var hits = 0
     for i in 0..<Int(seconds * 100) {
@@ -11,7 +11,9 @@ func count(_ step: Int = 0, _ gesture: PinchDetector.Gesture = .double, spikes: 
         var a = i % 2 == 0 ? noise : -noise
         // A single-sample bump of h gives a second difference of 2h at its centre.
         for (at, size) in spikes where Int((at * 100).rounded()) == i { a += size / 2 }
-        if let found = d.add(time: t, ax: a, ay: 0, az: 0, gx: spin, gy: 0, gz: 0),
+        var w = spin
+        if let turn, t >= turn.from, t < turn.to { w = turn.0 }
+        if let found = d.add(time: t, ax: a, ay: 0, az: 0, gx: w, gy: 0, gz: 0),
            only == nil || only == found { hits += 1 }
     }
     return hits
@@ -36,6 +38,13 @@ expect(count(0, .single, spikes: [(1, 0.3)]), 1, "single mode: one pinch")
 expect(count(0, .single, spikes: [(1, 0.3), (1.19, 0.3)]), 1, "single mode: double pinch counts once")
 expect(count(0, .single, spikes: [(1, 0.3), (2, 0.3)]), 2, "single mode: two pinches")
 expect(count(0, .single, spikes: [(1, 0.3)], spin: 1.5), 0, "single mode: turning wrist")
+// A firm pinch turns the wrist itself; a wrist that turned already is not pinching.
+for (mode, name) in [(PinchDetector.Gesture.single, "single"), (.both, "both")] {
+    expect(count(0, mode, spikes: [(1, 0.5)], turn: (1.6, 0.98, 1.1)), 1, "\(name) mode: a pinch that turns the wrist")
+    expect(count(0, mode, spikes: [(1, 0.5)], turn: (1.6, 0.85, 0.95)), 0, "\(name) mode: turning just before")
+    expect(count(0, mode, spikes: [(1, 0.5)], turn: (2.5, 0.98, 1.1)), 0, "\(name) mode: a wild turn")
+}
+expect(count(0, .both, spikes: [(1, 0.5), (1.19, 0.45)], turn: (1.6, 0.98, 1.3), only: .double), 1, "both mode: a double pinch that turns the wrist")
 expect(count(0, .single, spikes: [(1, 0.08)]), 0, "single mode: weak bump")
 expect(count(0, .both, spikes: [(1, 0.45), (1.12, 0.12)], only: .single), 1, "both mode: rebound is a single")
 expect(count(0, .both, spikes: [(1, 0.3), (1.18, 0.08)], only: .double), 1, "both mode: light second pinch is a double")
