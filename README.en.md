@@ -93,12 +93,6 @@ Open the program on the PC, then Pinch Remote on the watch. They pair by themsel
 - **Stray presses, or missed pinches**: adjust the sensitivity on the watch in 设置 → 捏合识别 (Settings → Pinch detection). Single and double have their own sliders. While typing or carrying things, click 暂停 (Pause) on the PC.
 - **Bluetooth won't connect**: turn on Wi‑Fi 备用 (Wi‑Fi backup) in the PC window's settings. Both must be on the same local network.
 
-## How accurate is it
-
-On recordings that were kept out of training, it caught 202 of 223 single pinches, and pressed 62 times by mistake in about 68 minutes of everyday movement, or roughly once a minute. That is at the highest sensitivity, which is the default. Lower settings press less by mistake and miss a few more.
-
-All the recordings come from one person, so it may do worse on your wrist. Double pinches are less reliable than single ones.
-
 ## Safety
 
 - A device that was never paired cannot control the PC, and every command is encrypted.
@@ -113,4 +107,8 @@ All the recordings come from one person, so it may do worse on your wrist. Doubl
 
 Questions and ideas are welcome in [Issues](https://github.com/Applepinea/Pinch-Remote/issues), in Chinese or English.
 
-Author: [csacsa.cn](https://csacsa.cn) · License: [AGPL‑3.0](LICENSE)
+## License
+
+The code is licensed under [AGPL-3.0](LICENSE). No one other than the author is authorized to publish this app, or a modified version of it, on the App Store.
+
+Author: [csacsa.cn](https://csacsa.cn)
