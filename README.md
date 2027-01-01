@@ -15,14 +15,14 @@
 
 **电脑**
 
-1. 下载 `PinchRemote.exe`，放在一个不会删的文件夹里，双击打开。程序没有签名，Windows 可能会提醒。
+1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote.exe`，放在一个不会删的文件夹里，双击打开。程序没有签名，Windows 可能会提醒。
 2. 它会待在右下角托盘里。想开机自动启动，在窗口的"设置"里打开。
 
 **手表和 iPhone**
 
 没有上架 App Store，要用自己的 Apple ID 签名安装。免费账号签的 App 7 天后失效，重新装一次即可，配对和设置会保留。
 
-1. 下载 `PinchRemote.ipa`。
+1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote.ipa`。
 2. 用 [WatchBridge](https://github.com/AdminZachary/WatchBridge)（Windows）登录 Apple ID，选这个文件安装。手表 App 会一起装上。
 3. 如果系统要求，在 iPhone 和手表上打开开发者模式，并在 iPhone 的 设置 → 通用 → VPN 与设备管理 里信任证书。
 
