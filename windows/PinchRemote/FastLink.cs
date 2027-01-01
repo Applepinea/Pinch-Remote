@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using PinchRemote.Core;
 using Windows.Devices.Bluetooth;
 
 namespace PinchRemote;
@@ -16,7 +17,7 @@ sealed class FastLink : IDisposable
     public FastLink(BluetoothLEDevice device)
     {
         this.device = device;
-        if (Supported) device.ConnectionParametersChanged += (_, _) => Log.Add($"蓝牙间隔：{Interval} 毫秒");
+        if (Supported) device.ConnectionParametersChanged += (_, _) => Log.Add(Lang.T("蓝牙间隔：{0} 毫秒", Interval));
     }
 
     public double Interval
@@ -31,7 +32,7 @@ sealed class FastLink : IDisposable
         if (!on || !Supported) return;
         var r = device.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.ThroughputOptimized);
         request = r;
-        Log.Add($"请求更快的蓝牙：{r.Status}，现在 {Interval} 毫秒");
+        Log.Add(Lang.T("请求更快的蓝牙：{0}，现在 {1} 毫秒", r.Status, Interval));
     }
 
     public void Dispose() { request?.Dispose(); device.Dispose(); }

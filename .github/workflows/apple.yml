@@ -17,10 +17,11 @@ jobs:
       - name: Test recognition and protocol
         run: |
           swiftc apple/Shared/PinchDetector.swift apple/Tests/detector/main.swift -o /tmp/detector-tests & a=$!
-          swiftc apple/Watch/Wire.swift apple/Shared/Keys.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests & b=$!
+          swiftc apple/Watch/Wire.swift apple/Shared/Keys.swift apple/Shared/Localize.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests & b=$!
           swiftc apple/Watch/Aim.swift apple/Tests/aim/main.swift -o /tmp/aim-tests & c=$!
           wait $a; wait $b; wait $c
           /tmp/detector-tests; /tmp/aim-tests; /tmp/protocol-tests docs/vectors.txt
+          python3 apple/Tests/language.py
       - name: Install XcodeGen
         timeout-minutes: 3
         run: |
@@ -53,6 +54,12 @@ jobs:
           test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist")" = "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
           plutil -p "$watch/Info.plist"
           lipo -info "$app/PinchRemote"
+          for language in zh-Hans zh-Hant en ja; do
+            for part in "$app" "$watch"; do test "$(plutil -p "$part/$language.lproj/Localizable.strings" | wc -l)" -gt 100; done
+            plutil -p "$watch/$language.lproj/InfoPlist.strings"
+          done
+          # Any other language gets English.
+          test "$(plutil -extract CFBundleDevelopmentRegion raw "$app/Info.plist") $(plutil -extract CFBundleDevelopmentRegion raw "$watch/Info.plist")" = "en en"
           # Both home screen icons must really be in there.
           xcrun assetutil --info "$app/Assets.car" > build/icons.json
           grep -c UIAppearanceDark build/icons.json
@@ -112,3 +119,34 @@ jobs:
           path: |
             apple/build/screens
             apple/build/stacks
+
+  # The same screens in the other languages: translated, and within the screen.
+  languages:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [Watch, Phone]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --max-time 40 -o xcodegen.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip
+          "$PWD/xcodegen/bin/xcodegen" --version
+          echo "$PWD/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Look at every screen
+        timeout-minutes: 30
+        working-directory: apple
+        run: mkdir -p build && xcodegen generate && bash Tests/screens.sh languages ${{ matrix.device }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: languages-${{ matrix.device }}
+          path: apple/build/screens

@@ -37,11 +37,18 @@ sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
         return b.Build();
     }
 
+    /// The page, in the current language.
+    public static string Html()
+    {
+        using var page = new StreamReader(typeof(Web).Assembly.GetManifestResourceStream("index.html")!);
+        return page.ReadToEnd().Replace("lang=\"zh-Hans\"", $"lang=\"{Lang.Current}\"").Replace("const TR={}", "const TR=" + Lang.Json());
+    }
+
     public void StartPage()
     {
         try
         {
-            var html = new StreamReader(typeof(Web).Assembly.GetManifestResourceStream("index.html")!).ReadToEnd();
+            var html = Html();
             var app = Make(IPAddress.Loopback, PagePort);
             // Another website must not be able to read this one through a renamed host.
             app.Use((c, next) => c.Request.Host.Host is "localhost" or "127.0.0.1" ? next(c) : Refuse(c));
@@ -65,7 +72,7 @@ sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
             Task.Run(() => app.StartAsync()).GetAwaiter().GetResult();
             page = app;
         }
-        catch (Exception e) { Log.Add($"状态网页没有启动：{e.Message}"); }
+        catch (Exception e) { Log.Add(Lang.T("状态网页没有启动：{0}", e.Message)); }
     }
 
     static Task Refuse(HttpContext c) { c.Response.StatusCode = 403; return Task.CompletedTask; }
@@ -92,7 +99,7 @@ sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
                 Task.Run(() => app.StartAsync()).GetAwaiter().GetResult();
                 wifi = app;
             }
-            catch (Exception e) { Log.Add($"Wi‑Fi 备用没有启动：{e.Message}"); }
+            catch (Exception e) { Log.Add(Lang.T("Wi‑Fi 备用没有启动：{0}", e.Message)); }
         }
     }
 

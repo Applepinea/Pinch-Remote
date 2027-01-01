@@ -1,4 +1,7 @@
 using PinchRemote;
+using PinchRemote.Core;
+
+Lang.Current = Lang.Choose(Lang.OfWindows());
 
 switch (args)
 {
@@ -9,7 +12,7 @@ switch (args)
 using var only = new Mutex(true, @"Local\PinchRemote", out var first);
 if (!first)
 {
-    MessageBox.Show("Pinch Remote 已经在运行，请看任务栏右下角的托盘图标。", "Pinch Remote");
+    MessageBox.Show(Lang.T("Pinch Remote 已经在运行，请看任务栏右下角的托盘图标。"), "Pinch Remote");
     return 0;
 }
 

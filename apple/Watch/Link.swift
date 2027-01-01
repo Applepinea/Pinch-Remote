@@ -235,9 +235,9 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         if c.state != .poweredOn { peripheral = nil; forget() }
         switch c.state {
         case .poweredOn: search()
-        case .unauthorized: status = .unavailable("请在设置里允许蓝牙")
-        case .poweredOff: status = .unavailable("蓝牙已关闭")
-        default: status = .unavailable("蓝牙不可用")
+        case .unauthorized: status = .unavailable(L("请在设置里允许蓝牙"))
+        case .poweredOff: status = .unavailable(L("蓝牙已关闭"))
+        default: status = .unavailable(L("蓝牙不可用"))
         }
     }
 
@@ -356,7 +356,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         let key = Wire.pairKey(shared: shared.withUnsafeBytes { Data($0) }, watchNonce: mine.nonce, pcNonce: d.subdata(in: 65..<81))
         guard d.subdata(in: 81..<97) == Wire.proof(key, "pc", mine.id) else { reject(); return }
         let made = PairStore.Record(id: mine.id, key: key)
-        guard PairStore.save(made) else { stop(); status = .unavailable("配对没有存下来"); return }
+        guard PairStore.save(made) else { stop(); status = .unavailable(L("配对没有存下来")); return }
         record = made
         pairing = nil
         rePairing = false

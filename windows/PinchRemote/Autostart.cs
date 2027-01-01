@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using PinchRemote.Core;
 
 namespace PinchRemote;
 
@@ -20,7 +21,7 @@ static class Autostart
             }
             catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {
-                Log.Add($"开机自启没有改成：{e.Message}");
+                Log.Add(Lang.T("开机自启没有改成：{0}", e.Message));
             }
         }
     }

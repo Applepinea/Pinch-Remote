@@ -1,5 +1,8 @@
 import Foundation
 
+// The Chinese raw values are what is stored and sent between the watch and the iPhone, so they must
+// never change. They are shown through `L`.
+
 enum Slot: String, CaseIterable, Hashable { case single = "捏一下", double = "捏两下" }
 
 /// What a sent key feels like. Which one is crisp depends on the wrist, so it can be tried.
@@ -78,7 +81,7 @@ struct Settings: Codable, Equatable {
 enum About {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     static let address = "github.com/Applepinea/Pinch-Remote"
-    static let licence = "开源软件，AGPL‑3.0"
+    static let licence = L("开源软件，AGPL‑3.0")
     static let site = "csacsa.cn"
     static func url(_ address: String) -> URL { URL(string: "https://" + address)! }
 }
@@ -86,11 +89,14 @@ enum About {
 extension PinchDetector.Gesture {
     var label: String {
         switch self {
-        case .double: "只用捏两下"
-        case .single: "只用捏一下"
-        case .both: "两种都用"
+        case .double: L("只用捏两下")
+        case .single: L("只用捏一下")
+        case .both: L("两种都用")
         }
     }
 }
 
-func stepLabel(_ n: Int, standard: Int = 0) -> String { (n > 0 ? "+\(n)" : "\(n)") + (n == standard ? "（默认）" : "") }
+func stepLabel(_ n: Int, standard: Int = 0) -> String {
+    let step = n > 0 ? "+\(n)" : "\(n)"
+    return n == standard ? L("%@（默认）", step) : step
+}

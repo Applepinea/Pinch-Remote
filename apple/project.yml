@@ -67,7 +67,40 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
         PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote.hometests
+  # Every screen in every language. Simulator only.
+  LanguageTestsWatch:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [Tests/languages]
+    dependencies:
+      - target: PinchRemoteWatch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote.watchlanguagetests
+  LanguageTestsPhone:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/languages]
+    dependencies:
+      - target: PinchRemote
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: app.pinchremote.languagetests
 schemes:
+  LanguageTestsWatch:
+    build:
+      targets:
+        LanguageTestsWatch: [test]
+    test:
+      targets: [LanguageTestsWatch]
+  LanguageTestsPhone:
+    build:
+      targets:
+        LanguageTestsPhone: [test]
+    test:
+      targets: [LanguageTestsPhone]
   HomeTests:
     build:
       targets:

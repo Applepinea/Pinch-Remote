@@ -39,6 +39,8 @@
 
 按键、灵敏度、震动都能在手表的设置里改，也能在 iPhone App 里改，两边同步。
 
+界面跟随系统语言：简体中文、繁體中文、English、日本語，其他语言显示英文。
+
 - **指针方向不顺手**：点电脑窗口上方的"校准指针"，跟着圆点移动约半分钟。不校准也能用，手表的"陀螺仪"页和电脑的"设置"里都能重置。
 - **想连续快捏**：震动选"清脆"，并且只设"捏一下"。设了"捏两下"就要多等一会儿来分辨。
 - **蓝牙连不上**：在电脑窗口的"设置"里打开 Wi‑Fi 备用，手表和电脑要在同一个局域网。
@@ -60,6 +62,7 @@
 
 - 电脑：装 .NET 10，运行 `dotnet build windows/PinchRemote`。测试是 `dotnet test windows/PinchRemote.Tests`。
 - 手表和 iPhone：GitHub Actions 会编译出未签名的 `.ipa`，不需要 Mac。
+- 翻译在 `apple/Shared/Localizable.xcstrings`、`apple/Watch/InfoPlist.xcstrings` 和 `windows/PinchRemote.Core/strings.json`，代码里的中文就是键。加了新文字没有翻译，测试会失败。
 - 通信格式见 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
 
 许可证：AGPL‑3.0

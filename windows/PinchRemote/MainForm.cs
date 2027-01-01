@@ -57,19 +57,18 @@ sealed class MainForm : Form
             web.WebMessageReceived += (_, e) => Do(e.TryGetWebMessageAsString());
             // A new page knows nothing yet.
             web.NavigationCompleted += (_, e) => { sent = ""; timer.Start(); opened.TrySetResult(e.IsSuccess); };
-            using var html = new StreamReader(typeof(MainForm).Assembly.GetManifestResourceStream("index.html")!);
-            view.NavigateToString(html.ReadToEnd());
+            view.NavigateToString(Web.Html());
         }
         catch (Exception e)
         {
             opened.TrySetResult(false);
             if (IsDisposed) return;
-            Log.Add($"窗口没有打开：{e.Message}");
+            Log.Add(Lang.T("窗口没有打开：{0}", e.Message));
             Controls.Clear();
             Controls.Add(new Label
             {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new("Microsoft YaHei UI", 12),
-                Text = "这台电脑缺少 WebView2，窗口显示不了。\n遥控功能不受影响，暂停和配对请用右下角的托盘菜单。",
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new(SystemFonts.MessageBoxFont!.FontFamily, 12),
+                Text = Lang.T("这台电脑缺少 WebView2，窗口显示不了。\n遥控功能不受影响，暂停和配对请用右下角的托盘菜单。"),
             });
         }
     }

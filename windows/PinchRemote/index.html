@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Pinch Remote</title>
 <style>
 /* Drawn on a 2576 x 1449 sheet; --u is one unit of it. */
-:root{color-scheme:light;--u:min(100vw/2576,100vh/1449);--back:#e3e1ec;--paper:#f5f4f9;--line:#2b2836;--soft:#8c8998;--on:#6249a8;--slab:#26242f;--lilac:#afa2f4;--face:#f9f8fd;--edge:#dedce9;--strap:#e7e6ec}
+:root{color-scheme:light;--u:min(100vw/2576,100vh/1449);--back:#e3e1ec;--paper:#f5f4f9;--line:#2b2836;--soft:#8c8998;--on:#6249a8;--slab:#26242f;--lilac:#afa2f4;--face:#f9f8fd;--edge:#dedce9;--strap:#e7e6ec;--cjk:"Microsoft YaHei UI"}
+:root:lang(zh-Hant){--cjk:"Microsoft JhengHei UI"}:root:lang(ja){--cjk:"Yu Gothic UI","Meiryo UI"}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--back);color:var(--line);font:14px/1.5 Inter,"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;display:grid;grid-template-rows:calc(208*var(--u)) minmax(0,1fr) calc(178*var(--u));border:calc(5*var(--u)) solid var(--line);overflow:hidden}
+body{margin:0;background:var(--back);color:var(--line);font:14px/1.5 Inter,"Segoe UI Variable Text","Segoe UI",var(--cjk),sans-serif;display:grid;grid-template-rows:calc(208*var(--u)) minmax(0,1fr) calc(178*var(--u));grid-template-columns:minmax(0,1fr);border:calc(5*var(--u)) solid var(--line);overflow:hidden}
 header{display:flex;align-items:center;padding:0 calc(154*var(--u));border-bottom:calc(5*var(--u)) solid var(--line);white-space:nowrap}
 h1{font-size:calc(43*var(--u));line-height:1;margin:0;font-weight:700}h1 span{font-weight:400;margin-left:calc(34*var(--u))}
 #where{display:flex;align-items:center;gap:calc(21*var(--u));border-left:calc(3*var(--u)) solid var(--line);margin:0 calc(24*var(--u)) 0 calc(44*var(--u));padding-left:calc(46*var(--u));height:calc(88*var(--u));font-size:max(12px,calc(28*var(--u)));flex:1;min-width:0}#state{overflow:hidden;text-overflow:ellipsis}
@@ -16,13 +17,13 @@ h1{font-size:calc(43*var(--u));line-height:1;margin:0;font-weight:700}h1 span{fo
 button{font:inherit;color:var(--line);background:none;border:2px solid var(--line);border-radius:8px;padding:5px 16px;cursor:pointer;white-space:nowrap}
 button:hover{background:var(--edge)}button.main{background:var(--slab);border-color:var(--slab);color:var(--lilac)}button.main:hover{background:#383546}
 button:focus-visible,label:focus-within{outline:3px solid var(--lilac);outline-offset:2px}
-header button,#link{border:calc(5*var(--u)) solid var(--line);border-radius:calc(13*var(--u));height:calc(76*var(--u));min-height:28px;padding:0;font-size:max(12px,calc(27*var(--u)));width:calc(196*var(--u));min-width:68px;margin-left:calc(22*var(--u));flex:none}
+header button,#link{border:calc(5*var(--u)) solid var(--line);border-radius:calc(13*var(--u));height:calc(76*var(--u));min-height:28px;padding:0 max(7px,calc(20*var(--u)));font-size:max(12px,calc(27*var(--u)));min-width:max(68px,calc(196*var(--u)));margin-left:calc(22*var(--u));flex:none}
 #link{display:grid;place-items:center;background:var(--slab);border-color:var(--slab);color:var(--lilac);margin-left:0}
 header button[aria-expanded=true],header button.busy{background:var(--on);border-color:var(--on);color:#fff}
 main{margin:calc(26*var(--u)) calc(78*var(--u)) 0;border:calc(5*var(--u)) solid var(--line);border-bottom:0;border-radius:calc(28*var(--u)) calc(28*var(--u)) 0 0;background:var(--paper);min-height:0;position:relative}
 #stage{width:100%;height:100%;display:block}
 footer{border-top:calc(5*var(--u)) solid var(--line);padding:calc(41*var(--u)) calc(154*var(--u))}
-#bar{position:relative;height:calc(91*var(--u));background:var(--slab);color:var(--lilac);border-radius:calc(13*var(--u));font:500 max(13px,calc(36*var(--u)))/1 Inter,"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:calc(46*var(--u));white-space:pre}
+#bar{position:relative;height:calc(91*var(--u));background:var(--slab);color:var(--lilac);border-radius:calc(13*var(--u));font:500 max(13px,calc(36*var(--u)))/1 Inter,"Segoe UI Variable Text","Segoe UI",var(--cjk),sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:calc(46*var(--u));white-space:pre}
 #bar svg{position:absolute;right:calc(30*var(--u));height:calc(46*var(--u))}
 .l{fill:var(--face);stroke:var(--line);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.n{fill:none;stroke:var(--line);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.h{fill:none;stroke:var(--line);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .s{fill:var(--strap)}.w .l{stroke-width:6}
@@ -40,7 +41,7 @@ footer{border-top:calc(5*var(--u)) solid var(--line);padding:calc(41*var(--u)) c
 #ver{width:100%}#about{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:#6f6c7c}#about button{border:0;background:none;padding:0;color:inherit;font-size:12px;text-decoration:underline}
 #more h2{font-size:14px;margin:4px 0 0}.row{display:flex;align-items:center;gap:10px}.row span{flex:1;min-width:0;overflow-wrap:anywhere}
 .row button{padding:2px 12px}.two button{flex:1;padding:7px 0}label.row{cursor:pointer;align-items:flex-start}input{accent-color:var(--on);width:17px;height:17px;margin:2px 0 0}
-small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:#6f6c7c;white-space:pre-wrap;overflow-wrap:anywhere}
+small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,var(--cjk),monospace;color:#6f6c7c;white-space:pre-wrap;overflow-wrap:anywhere}
 #cal,#rec{position:fixed;inset:0;background:var(--back);display:grid;place-items:center;text-align:center;overflow:hidden}
 #cal .say,#rec .say{position:absolute;top:7%;left:20px;right:20px}#cal .say b,#rec .say b{font-size:26px;display:block}#cal .say p,#rec .say p{margin:6px 0 0;font-size:16px;color:#6f6c7c}
 #dot{position:absolute;left:50%;top:54%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--on);border:2px solid var(--line)}
@@ -69,11 +70,15 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
   <h2>记录</h2><div id="log"></div>
  </aside>
 </main>
-<footer><div id="bar"><span id="last">最近输入：无</span><span>|</span><span id="wheel">滚轮 0</span><span>|</span><span id="move">指针 0, 0</span><span>|</span><span id="count">共 0 次</span></div></footer>
+<footer><div id="bar"><span id="last"></span><span>|</span><span id="wheel"></span><span>|</span><span id="move"></span><span>|</span><span id="count"></span></div></footer>
 <div id="rec" hidden role="dialog" aria-label="录动作"><div class="say"><b id="rtitle"></b><p id="rpose"></p><p id="rhint"></p></div><div id="rring"></div><p class="low"><span id="rsaid"></span><br><span id="rprog"></span></p><div class="go"><button id="rgo"></button><button id="ragain">上一段没录好，重录</button><button id="rclose">关闭</button></div></div>
 <div id="cal" hidden role="dialog" aria-label="校准指针"><div class="say"><b id="ctitle"></b><p id="chint"></p></div><div id="dot"></div>
  <div class="go"><button class="main" id="ckeep">保存</button><button id="cagain">重新校准</button><button id="creset">重置为默认方向</button><button id="cstop">取消</button></div></div>
 <script>
+// The Chinese texts are the keys; the program fills in the translations.
+const TR={},tr=(s,...a)=>(TR[s]??s).replace(/\{(\d)\}/g,(_,i)=>a[i]);
+for(const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);w.nextNode();){const n=w.currentNode,k=n.data.trim();if(TR[k])n.data=n.data.replace(k,()=>TR[k])}
+for(const a of['title','aria-label'])for(const e of document.querySelectorAll(`[${a}]`))e.setAttribute(a,tr(e.getAttribute(a)));
 const $=i=>document.getElementById(i),app=window.chrome&&window.chrome.webview,say=m=>app.postMessage(m);
 // ---- drawing
 const R=(x,y,w,h,r,c='l')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
@@ -91,8 +96,8 @@ g+=P('M159 306V278H183M2390 278H2417V306M2190 306V278H2214M2190 1202V1230H2214M1
  +'M2094 334H2125M2097 676H2125M2111 334V676M2105 343L2111 334L2117 343M2105 667L2111 676L2117 667M2100 410H2142M2100 598H2142M2129 410V598M2147 472h10M2147 484.500h10M2147 497h10M2147 509.500h10M2147 522h10M2147 534.500h10'
  +'M786 541H869M786 920H869M856 541V920M850 550L856 541L862 550M850 911L856 920L862 911M844 613H869M844 848H869M864 730.500H882M863 760.500H876M863 791H875'
  +'M540 1034V1072M745 1034V1072M540 1061H745M548 1055L540 1061L548 1067M737 1055L745 1061L737 1067M610 1075V1085M632 1075V1085M643 1072V1085M653 1075V1085M676 1075V1085','d');
-g+=cap(187,292,'设备 01：手表')+cap(988,292,'设备 02：键盘')+cap(988,778,'设备 03：手柄')+cap(1703,778,'设备 04：鼠标')+cap(2218,292,'最近输入');
-g+='<text class="q a" id="hint1" x="642" y="1146"></text><text class="q" id="hint2" x="642" y="1190"></text><g id="recent"><text class="e" x="2200" y="346" style="fill:#6f6c7c">还没有</text></g>';
+g+=cap(187,292,tr('设备 01：手表'))+cap(988,292,tr('设备 02：键盘'))+cap(988,778,tr('设备 03：手柄'))+cap(1703,778,tr('设备 04：鼠标'))+cap(2218,292,tr('最近输入'));
+g+='<text class="q a" id="hint1" x="642" y="1146"></text><text class="q" id="hint2" x="642" y="1190"></text><g id="recent"><text class="e" x="2200" y="346" style="fill:#6f6c7c">'+tr('还没有')+'</text></g>';
 // watch
 let q=P('M148 284Q186 235 193 160Q198 92 212 72Q226 52 290 48Q405 42 515 48Q580 53 594 74Q606 92 610 160Q618 238 662 286Z','l s')+P('M148 1082Q184 1122 190 1190Q196 1266 208 1284Q222 1307 290 1313Q400 1321 510 1313Q580 1307 596 1284Q606 1266 612 1190Q618 1124 662 1080Z','l s');
 q+=P('M764 710H770Q777 710 777 720V898Q777 908 770 908H764Z')+`<path class="l s" d="M235 266H570C700 266 765 350 765 480V885C765 1015 700 1101 570 1101H235C105 1101 40 1015 40 885V480C40 350 105 266 235 266Z"/>`;
@@ -118,7 +123,7 @@ for(const[y,row]of rows){let x=0;for(const k of row){if(typeof k=='number'){x+=k
   :t=='SPACE'?T(m,n,'SPACE'):pair?T(m,n-11,esc(pair[0]),pair[0].length>1?'m':'c')+T(m,n+13,esc(pair[1]),pair[1].length>1?'m':'c'):T(m,t.length>1&&t!='←'?n-4:n,esc(t),t.length==1?'b':t.length>4&&w==1?'m':'');
  q+=K(c,`<rect class="cap" x="${a}" y="${y}" width="${W}" height="${H}" rx="10"/><rect class="top" x="${a+7}" y="${y+4}" width="${W-14}" height="${H-19}" rx="7"/>`+label);
  x+=w}}
-[['静音',173],['音量−',174],['音量+',175],['播放',179]].forEach(([t,c],i)=>{const a=1430+i*U;q+=K(c,`<rect class="cap" x="${a}" y="55" width="${U-1.5}" height="73.5" rx="10"/><rect class="top" x="${a+7}" y="59" width="${U-15.5}" height="56" rx="7"/>`+T(a+U/2,87,t,'c'))});
+[[tr('静音'),173],[tr('音量−'),174],[tr('音量+'),175],[tr('播放'),179]].forEach(([t,c],i)=>{const a=1430+i*U;q+=K(c,`<rect class="cap" x="${a}" y="55" width="${U-1.5}" height="73.5" rx="10"/><rect class="top" x="${a+7}" y="59" width="${U-15.5}" height="56" rx="7"/>`+T(a+U/2,87,t,'c'))});
 g+=G(980,320,1.6,q);
 // controller; the right half mirrors the left
 const mir=s=>`<g transform="translate(1552 0) scale(-1 1)">${s}</g>`;
@@ -145,7 +150,7 @@ q+=K(257,P(left),'x')+K(258,`<g transform="translate(1210 0) scale(-1 1)">${P(le
 q+=K(261,P('M334 398Q328 420 336 445Q346 500 348 551L362 547Q356 460 340 396Z'))+K(260,P('M348 553Q346 640 340 700Q345 730 352 733Q371 660 367 590L362 549Z'));
 q+=`<g id="roll">${K(259,R(566,213,79,187,33).replace('"l"','"l" style="stroke-width:9"')+P([238,262,284,304,329,348,370].map(y=>`M587 ${y}Q605 ${y-3} 623 ${y}`).join(''),'h'))}</g>`;
 q+='<circle id="ball" cx="605" cy="860" r="20"/>';
-q+=K(262,P('M962 262L990 222L1018 262Z'))+K(263,P('M962 352L990 392L1018 352Z'))+`<g class="o"><text x="990" y="308" text-anchor="middle">滚轮</text></g>`;
+q+=K(262,P('M962 262L990 222L1018 262Z'))+K(263,P('M962 352L990 392L1018 352Z'))+`<g class="o"><text x="990" y="308" text-anchor="middle">${tr('滚轮')}</text></g>`;
 g+=G(1660,760,2.6,q);
 $('stage').innerHTML=g;
 // ---- live state
@@ -156,27 +161,28 @@ function paint(){const now=performance.now();for(const k in keys){const on=s.dow
  keys[k].forEach((e,i)=>{if(!i||e.classList.contains('o')||e.parentNode.hasAttribute('transform')&&+k>=517&&+k<=520)e.classList.toggle('on',on)})}
  $('roll').firstChild.classList.toggle('on',roll>now||keys[259][0].classList.contains('on'))}
 const flash=(k,ms)=>{until[k]=performance.now()+ms;setTimeout(paint,ms+10)};
+// Some languages need more room than the drawing has.
+const fit=(e,max)=>{e.style.fontSize='';const l=e.getComputedTextLength();if(l>max)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*max/l+'px'};
 const text=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
 function show(n){
  s=n;const ok=s.watch&&!s.paused,now=performance.now();
  $('led').className=ok?'on':'';
- text('state',s.paused?'已暂停':s.watch?'已连接 '+s.watch:s.pairing?'正在等待配对':'等待手表');
- text('link',s.watch&&s.interval?`蓝牙 ${s.interval} ms`:s.wifi?'蓝牙 + Wi‑Fi':'蓝牙');
+ text('state',s.paused?tr('已暂停'):s.watch?tr('已连接 {0}',s.watch):s.pairing?tr('正在等待配对'):tr('等待手表'));
+ text('link',s.watch&&s.interval?tr('蓝牙 {0} ms',s.interval):s.wifi?tr('蓝牙 + Wi‑Fi'):tr('蓝牙'));
  const none=s.devices&&!s.devices.length;
- const[a,b]=s.paused?['已暂停','手表的操作不会传到电脑，点“继续”恢复']
-  :s.watch?[s.taps?'正常工作':'可以用了',s.taps?'捏合、点屏幕和表冠都会显示在这里':'捏一下，或点一下手表屏幕试试']
-  :s.pairing?['等待配对','在手表上打开 Pinch Remote，会自动配上']
-  :none?['还没有配对手表','点右上角“配对手表”，再打开手表上的 App']
-  :[s.radio,'在手表上打开 Pinch Remote，会自动连上'];
- text('hint1',a);text('hint2',b);
+ const[a,b]=s.paused?[tr('已暂停'),tr('手表的操作不会传到电脑，点“继续”恢复')]
+  :s.watch?[s.taps?tr('正常工作'):tr('可以用了'),s.taps?tr('捏合、点屏幕和表冠都会显示在这里'):tr('捏一下，或点一下手表屏幕试试')]
+  :s.pairing?[tr('等待配对'),tr('在手表上打开 Pinch Remote，会自动配上')]
+  :none?[tr('还没有配对手表'),tr('点右上角“配对手表”，再打开手表上的 App')]
+  :[s.radio,tr('在手表上打开 Pinch Remote，会自动连上')];
+ for(const[i,t]of[['hint1',a],['hint2',b]])if($(i).textContent!==t){text(i,t);fit($(i),610)}
  if(was){if(s.taps>was.taps){flash(s.last,220);note(s.name,s.taps-was.taps)}
-  if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?'滚轮向上':'滚轮向下',Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}
+  if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?tr('滚轮向上'):tr('滚轮向下'),Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}
   if(s.turns>was.turns){note(s.turn,s.turns-was.turns);roll=now+180;setTimeout(paint,190);if(s.last>=0xAE&&s.last<=0xAF||s.last>=37&&s.last<=40)if(s.turn===s.name)flash(s.last,180)}}
  $('stage').classList.toggle('off',!s.watch);
- const title=s.name.replace(/^(鼠标|手柄 )/,'');
- text('wname',title||'–');$('wname').style.fontSize=title.length>7?'42px':'';
- text('last','最近输入：'+(s.name||'无'));text('count',`共 ${s.taps} 次`);
- text('wheel','滚轮 '+Math.round(s.wheel/120*10)/10);text('move',`指针 ${s.x}, ${s.y}`);
+ if($('wname').textContent!==(s.brief||'–')){text('wname',s.brief||'–');fit($('wname'),300)}
+ text('last',tr('最近输入：{0}',s.name||tr('无')));text('count',tr('共 {0} 次',s.taps));
+ text('wheel',tr('滚轮 {0}',Math.round(s.wheel/120*10)/10));text('move',tr('指针 {0}, {1}',s.x,s.y));
  const wrap=(v,r)=>((v/6+r)%(2*r)+2*r)%(2*r)-r;
  $('ball').setAttribute('cx',605+wrap(s.x,170));$('ball').setAttribute('cy',860+wrap(s.y,170));
  for(const[i,v]of[['l',s.left],['r',s.right]])$(i).setAttribute('transform',`translate(${v[0]/32767*26} ${-v[1]/32767*26})`);
@@ -186,20 +192,21 @@ function show(n){
 function note(name,n){const at=new Date().toTimeString().slice(0,8),top=seen[0];
  if(top&&top.name===name){top.n+=n;top.at=at}else seen.unshift({name,n,at});
  seen.length=Math.min(seen.length,14);
- $('recent').innerHTML=seen.map((e,i)=>`<text class="e" x="2200" y="${346+i*62}">${esc(e.name)}${e.n>1?' ×'+e.n:''}</text><text class="e z" x="2408" y="${373+i*62}">${e.at}</text>`).join('')}
-function lost(){text('state','程序没有在运行');$('led').className='';$('stage').classList.add('off')}
+ $('recent').innerHTML=seen.map((e,i)=>`<text class="e" x="2200" y="${346+i*62}">${esc(e.name)}${e.n>1?' ×'+e.n:''}</text><text class="e z" x="2408" y="${373+i*62}">${e.at}</text>`).join('');
+ for(const e of $('recent').querySelectorAll('.e:not(.z)'))fit(e,212)}
+function lost(){text('state',tr('程序没有在运行'));$('led').className='';$('stage').classList.add('off')}
 if(app){app.addEventListener('message',e=>show(e.data));document.querySelectorAll('.app').forEach(e=>e.hidden=false)}
 else{const src=new EventSource('/events');src.onmessage=e=>show(JSON.parse(e.data));src.onerror=lost}
 // ---- controls, only inside the program's own window
 let listed='',logged='';
 const menu=open=>{$('more').hidden=!open;$('bmore').setAttribute('aria-expanded',open)};
 function controls(s){
- text('bpause',s.paused?'继续':'暂停');text('bpair',s.pairing?'取消配对':'配对手表');$('bpair').classList.toggle('busy',s.pairing);$('bpause').classList.toggle('busy',s.paused);
+ text('bpause',s.paused?tr('继续'):tr('暂停'));text('bpair',s.pairing?tr('取消配对'):tr('配对手表'));$('bpair').classList.toggle('busy',s.pairing);$('bpause').classList.toggle('busy',s.paused);
  const d=JSON.stringify(s.devices);
- if(d!==listed){listed=d;const box=$('devices');box.textContent=s.devices.length?'':'还没有';
+ if(d!==listed){listed=d;const box=$('devices');box.textContent=s.devices.length?'':tr('还没有');
   for(const x of s.devices){const r=document.createElement('div'),n=document.createElement('span'),b=document.createElement('button');
-   r.className='row';n.textContent=x.name;b.textContent='移除';b.onclick=()=>{if(b.dataset.sure)say('forget:'+x.id);else{b.dataset.sure=1;b.textContent='确定移除'}};r.append(n,b);box.append(r)}}
- text('ver',`版本 ${s.version} · 开源软件，AGPL‑3.0`);$('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?'已校准':'没有校准，按默认方向');$('bclear').hidden=!s.calib.kept;
+   r.className='row';n.textContent=x.name;b.textContent=tr('移除');b.onclick=()=>{if(b.dataset.sure)say('forget:'+x.id);else{b.dataset.sure=1;b.textContent=tr('确定移除')}};r.append(n,b);box.append(r)}}
+ text('ver',tr('版本 {0} · 开源软件，AGPL‑3.0',s.version));$('wifi').checked=s.wifi;$('auto').checked=s.auto;text('kept',s.calib.kept?tr('已校准'):tr('没有校准，按默认方向'));$('bclear').hidden=!s.calib.kept;
  if(s.rec)record(s.rec);
  const l=s.log.join('\n');if(l!==logged)$('log').textContent=logged=l;
  const c=s.calib;cal=c.phase?{...c,at:performance.now()}:null;
@@ -214,23 +221,23 @@ addEventListener('keydown',e=>{if(rec&&e.key==' '&&!(rec.daily&&rec.phase!='idle
 // ---- recording
 let rec=null,tone=null,unhit=0;
 function beep(n,hz=880){try{tone??=new AudioContext();tone.resume();for(let i=0;i<n;i++){const o=tone.createOscillator(),g=tone.createGain(),t=tone.currentTime+i*.14;o.frequency.value=hz;g.gain.setValueAtTime(.25,t);g.gain.setTargetAtTime(0,t+.07,.01);o.connect(g).connect(tone.destination);o.start(t);o.stop(t+.13)}}catch{}}
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}catch{}}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang={'zh-Hans':'zh-CN','zh-Hant':'zh-TW',en:'en-US',ja:'ja-JP'}[document.documentElement.lang];speechSynthesis.speak(u)}catch{}}
 function record(r){const o=rec,on=r.phase!='closed';rec=on?r:null;$('rec').hidden=!on;
  if(!on){if(o)speechSynthesis.cancel();return}
- if(r.phase=='count'&&(o?.phase!='count'||o.title!=r.title))speak(r.pose+'。'+r.title);
+ if(r.phase=='count'&&(o?.phase!='count'||o.title!=r.title))speak(tr('{0}。{1}',r.pose,r.title));
  if(r.said&&r.said!=o?.said)speak(r.said);
  if(r.phase=='done'&&o&&o.phase!='done')speak(r.title);
  if(r.cue&&r.cue!=o?.cue){beep(r.twice?2:1);$('rring').classList.add('hit');clearTimeout(unhit);unhit=setTimeout(()=>$('rring').classList.remove('hit'),450)}
  if(o?.phase=='run'&&r.phase!='run'){beep(1,440);$('rring').classList.remove('hit')}
  const two=n=>String(n).padStart(2,'0');
  text('rtitle',r.title);text('rpose',r.pose);text('rhint',r.hint);text('rsaid',r.said);
- text('rring',r.phase=='done'?'完成':r.phase=='idle'?(r.daily?r.minutes+' 分钟':r.cues+' 次'):r.phase=='count'?r.left:r.daily?Math.floor(r.left/60)+':'+two(r.left%60):r.cue+'/'+r.cues);
- text('rprog',r.phase=='run'&&!r.daily?'听到提示音或圆圈变色再捏':`第 ${r.round} 次录制，共 2 次 · 已完成 ${r.done}/${r.of} 段`);
- text('rgo',r.phase=='idle'?'开始（空格）':r.daily?'停下':'停下（空格）');$('rgo').hidden=r.phase=='done';$('ragain').hidden=!r.again||r.phase=='run'||r.phase=='count'}
+ text('rring',r.phase=='done'?tr('完成'):r.phase=='idle'?(r.daily?tr('{0} 分钟',r.minutes):tr('{0} 次',r.cues)):r.phase=='count'?r.left:r.daily?Math.floor(r.left/60)+':'+two(r.left%60):r.cue+'/'+r.cues);
+ text('rprog',r.phase=='run'&&!r.daily?tr('听到提示音或圆圈变色再捏'):tr('第 {0} 次录制，共 2 次 · 已完成 {1}/{2} 段',r.round,r.done,r.of));
+ text('rgo',r.phase=='idle'?tr('开始（空格）'):r.daily?tr('停下'):tr('停下（空格）'));$('rgo').hidden=r.phase=='done';$('ragain').hidden=!r.again||r.phase=='run'||r.phase=='count'}
 // ---- calibration
-function words(s){const p=cal.phase,W={ready:['准备：用最舒服的姿势伸手','像拿着遥控器那样。跟着圆点移动，不用捏'],horizontal:['跟着圆点左右移动','手怎么顺怎么来'],vertical:['跟着圆点上下移动','手怎么顺怎么来'],
- done:['试一试：用手移动圆点','顺手就保存，不顺手可以重来或取消'],failed:['没有跟上圆点','手表要停在主界面，手跟着圆点来回移动，再试一次']}[p];
- text('ctitle',s.watch?W[0]:'手表没有连接');text('chint',s.watch?W[1]:'打开手表上的 Pinch Remote，停在主界面，再重新校准');
+function words(s){const p=cal.phase,W={ready:[tr('准备：用最舒服的姿势伸手'),tr('像拿着遥控器那样。跟着圆点移动，不用捏')],horizontal:[tr('跟着圆点左右移动'),tr('手怎么顺怎么来')],vertical:[tr('跟着圆点上下移动'),tr('手怎么顺怎么来')],
+ done:[tr('试一试：用手移动圆点'),tr('顺手就保存，不顺手可以重来或取消')],failed:[tr('没有跟上圆点'),tr('手表要停在主界面，手跟着圆点来回移动，再试一次')]}[p];
+ text('ctitle',s.watch?W[0]:tr('手表没有连接'));text('chint',s.watch?W[1]:tr('打开手表上的 Pinch Remote，停在主界面，再重新校准'));
  $('ckeep').hidden=p!='done';$('creset').hidden=!s.calib.kept;$('cagain').hidden=p!='done'&&p!='failed'&&!!s.watch}
 let running=false;
 function frame(){running=!!cal;if(!cal)return;

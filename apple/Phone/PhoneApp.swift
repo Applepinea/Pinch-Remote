@@ -21,7 +21,7 @@ final class PhoneModel: ObservableObject {
             sync.send(settings)
         }
     }
-    @Published var watch = "正在连接手表…"
+    @Published var watch = L("正在连接手表…")
     private var assigning = false
     private let sync = Sync()
 
@@ -33,9 +33,9 @@ final class PhoneModel: ObservableObject {
         }
         sync.onState = { [weak self] in
             let s = WCSession.default
-            self?.watch = !s.isPaired ? "没有配对的 Apple Watch"
-                : !s.isWatchAppInstalled ? "手表上还没有安装 Pinch Remote"
-                : s.isReachable ? "手表已打开，改动立刻生效" : "改动会在手表打开后生效"
+            self?.watch = !s.isPaired ? L("没有配对的 Apple Watch")
+                : !s.isWatchAppInstalled ? L("手表上还没有安装 Pinch Remote")
+                : s.isReachable ? L("手表已打开，改动立刻生效") : L("改动会在手表打开后生效")
         }
         sync.start(settings)
         #if targetEnvironment(simulator)
@@ -103,15 +103,15 @@ struct ConfigView: View {
                 }
                 Section { choices("震动", $model.settings.haptic) }
                 Section {
-                    Picker("图标", selection: $icon) { ForEach(AppIcon.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker("图标", selection: $icon) { ForEach(AppIcon.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) } }
                 } footer: {
                     Text("自动：跟随主屏幕的图标外观。")
                 }
                 Section {
-                    Link("作者网站 \(About.site)", destination: About.url(About.site))
+                    Link(L("作者网站 %@", About.site), destination: About.url(About.site))
                     Link(About.address, destination: About.url(About.address))
                 } footer: {
-                    Text("版本 \(About.version) · \(About.licence)")
+                    Text(L("版本 %@ · %@", About.version, About.licence))
                 }
                 }
                 .listRowBackground(Look.card)
@@ -138,7 +138,7 @@ struct ConfigView: View {
                 Button { picking = slot } label: {
                     VStack(spacing: 2) {
                         Text(Keys.name(model.settings[slot])).font(.system(size: 36, weight: .semibold, design: .rounded))
-                        Text(slot.rawValue).font(.subheadline).opacity(0.75)
+                        Text(L(slot.rawValue)).font(.subheadline).opacity(0.75)
                     }
                     .frame(maxWidth: .infinity, minHeight: 112)
                     .foregroundStyle(slot == .double ? Palette.paper : Palette.night)
@@ -152,12 +152,12 @@ struct ConfigView: View {
 
     private func choices<T: CaseIterable & Hashable & RawRepresentable>(_ title: String, _ value: Binding<T>) -> some View
     where T.RawValue == String, T.AllCases: RandomAccessCollection {
-        Picker(title, selection: value) { ForEach(T.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        Picker(L(title), selection: value) { ForEach(T.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) } }
     }
 
     private func slider(_ title: String, _ step: Binding<Int>, _ standard: Int = 0) -> some View {
         VStack(alignment: .leading) {
-            LabeledContent(title, value: stepLabel(step.wrappedValue, standard: standard))
+            LabeledContent(L(title), value: stepLabel(step.wrappedValue, standard: standard))
             Slider(value: Binding(get: { Double(step.wrappedValue) }, set: { step.wrappedValue = Int($0.rounded()) }), in: -3...3, step: 1)
         }
     }
@@ -173,7 +173,7 @@ struct KeyPicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Picker("类型", selection: $group) { ForEach(Keys.Group.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("类型", selection: $group) { ForEach(Keys.Group.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented)
                 keys("常用", Keys.common(group))
                 ForEach(Keys.more(group), id: \.title) { keys($0.title, $0.keys) }
@@ -182,13 +182,13 @@ struct KeyPicker: View {
             .padding()
         }
         .background(Look.back)
-        .navigationTitle(slot.rawValue)
+        .navigationTitle(L(slot.rawValue))
         .onAppear { group = Keys.group(model.settings[slot]) ?? .keyboard }
     }
 
     private func keys(_ title: String, _ list: [(code: UInt16, name: String)]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.footnote).opacity(0.7)
+            Text(L(title)).font(.footnote).opacity(0.7)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
                 ForEach(list, id: \.code) { key in
                     let chosen = key.code == model.settings[slot]

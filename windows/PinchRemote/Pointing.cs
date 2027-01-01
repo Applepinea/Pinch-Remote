@@ -21,7 +21,7 @@ sealed class Pointing
             if (File.Exists(file) && JsonSerializer.Deserialize<double[]>(File.ReadAllText(file)) is { Length: 4 } m
                 && m.All(v => Math.Abs(v) < 4)) engine.Map = m;
         }
-        catch (Exception e) when (e is IOException or JsonException) { Log.Add($"读不出校准：{e.Message}"); }
+        catch (Exception e) when (e is IOException or JsonException) { Log.Add(Lang.T("读不出校准：{0}", e.Message)); }
     }
 
     public void Start()
@@ -48,16 +48,16 @@ sealed class Pointing
         if (run?.Result is not { } m) return;
         engine.Map = m;
         try { Directory.CreateDirectory(Log.Folder); File.WriteAllText(file, JsonSerializer.Serialize(m)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add($"校准没有存下来：{e.Message}"); }
-        Log.Add("已保存指针校准");
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add(Lang.T("校准没有存下来：{0}", e.Message)); }
+        Log.Add(Lang.T("已保存指针校准"));
         Stop();
     }
 
     public void Clear()
     {
         engine.Map = plain;
-        try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add($"校准没有删掉：{e.Message}"); }
-        Log.Add("已重置指针校准");
+        try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add(Lang.T("校准没有删掉：{0}", e.Message)); }
+        Log.Add(Lang.T("已重置指针校准"));
     }
 
     public object State()

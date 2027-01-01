@@ -146,9 +146,15 @@ public static class KeyCodes
     };
 
     public static string Name(ushort k) =>
-        Named.TryGetValue(k, out var n) ? n
-        : IsMouse(k) ? "鼠标" + Mouse[k - 0x0101]
-        : IsPad(k) ? "手柄 " + Pad[k - 0x0201]
+        IsMouse(k) ? Lang.T("鼠标{0}", Brief(k))
+        : IsPad(k) ? Lang.T("手柄 {0}", Brief(k))
+        : Brief(k);
+
+    /// Without saying that it is on the mouse or the gamepad.
+    public static string Brief(ushort k) =>
+        Named.TryGetValue(k, out var n) ? Lang.T(n)
+        : IsMouse(k) ? Lang.T(Mouse[k - 0x0101])
+        : IsPad(k) ? Lang.T(Pad[k - 0x0201])
         : k is >= 0x70 and <= 0x7B ? $"F{k - 0x6F}"
         : ((char)k).ToString();
 

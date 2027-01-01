@@ -57,7 +57,7 @@ public sealed class Recorder
         this.folder = folder ?? Path.Combine(Log.Folder, "recordings");
         this.clock = clock ?? (() => Environment.TickCount64);
         this.random = random ?? Random.Shared;
-        server.Log += t => { if (t.StartsWith("捏合", StringComparison.Ordinal)) lock (gate) file?.WriteLine($"# {t}"); };
+        server.Pinched += t => { lock (gate) file?.WriteLine($"# {t}"); };
     }
 
     static int Total => plan.Length * Rounds;
@@ -104,7 +104,7 @@ public sealed class Recorder
         lock (gate)
         {
             said = "";
-            if (phase is Phase.Count or Phase.Run) { Drop(); phase = Phase.Idle; said = "停下了，这一段会重新开始"; }
+            if (phase is Phase.Count or Phase.Run) { Drop(); phase = Phase.Idle; said = Lang.T("停下了，这一段会重新开始"); }
             else if (phase == Phase.Idle) Count(Now.First ? 8 : 5);
         }
     }
@@ -117,16 +117,16 @@ public sealed class Recorder
             if (phase == Phase.Closed || at == 0) return;
             Drop();
             try { File.Delete(Name(at - 1)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { said = $"删不掉上一段：{e.Message}"; return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { said = Lang.T("删不掉上一段：{0}", e.Message); return; }
             at--;
             phase = Phase.Idle;
-            said = "上一段已经去掉，重新录这一段";
+            said = Lang.T("上一段已经去掉，重新录这一段");
         }
     }
 
     void Count(int seconds)
     {
-        if (clock() - heard > 1500) { said = "没有收到手表的数据：手表要连上，并停在主界面"; phase = Phase.Idle; return; }
+        if (clock() - heard > 1500) { said = Lang.T("没有收到手表的数据：手表要连上，并停在主界面"); phase = Phase.Idle; return; }
         phase = Phase.Count;
         next = clock() + seconds * 1000;
     }
@@ -140,7 +140,7 @@ public sealed class Recorder
         {
             var now = clock();
             if (phase is not (Phase.Count or Phase.Run)) return;
-            if (now - heard > 2000) { Fail("手表的数据断了，这一段要重录"); return; }
+            if (now - heard > 2000) { Fail(Lang.T("手表的数据断了，这一段要重录")); return; }
             if (now < next) return;
             try
             {
@@ -148,7 +148,7 @@ public sealed class Recorder
                 else if (cues < Now.Cues) Cue(now);
                 else End(now);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail($"存不下来：{e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(Lang.T("存不下来：{0}", e.Message)); }
         }
     }
 
@@ -172,15 +172,15 @@ public sealed class Recorder
 
     void End(long now)
     {
-        if (samples < (now - started) / 10 * 0.9) { Fail("手表的数据缺了一些，这一段要重录"); return; }
+        if (samples < (now - started) / 10 * 0.9) { Fail(Lang.T("手表的数据缺了一些，这一段要重录")); return; }
         file!.Dispose();
         file = null;
         File.Move(Part, Name(at), true);
-        Log.Add($"录好一段动作：{Path.GetFileName(Name(at))}");
+        Log.Add(Lang.T("录好一段动作：{0}", Path.GetFileName(Name(at))));
         var round = at / plan.Length;
         Find();
         if (phase == Phase.Done) return;
-        if (at / plan.Length != round) said = "第一次录完了。第二次最好换一天再录，用来检查学得准不准";
+        if (at / plan.Length != round) said = Lang.T("第一次录完了。第二次最好换一天再录，用来检查学得准不准");
         else if (!Now.First) Count(5);
     }
 
@@ -202,7 +202,7 @@ public sealed class Recorder
                     file.WriteLine(string.Create(CultureInfo.InvariantCulture,
                         $"{t},{v[0] / 4096.0:0.0000},{v[1] / 4096.0:0.0000},{v[2] / 4096.0:0.0000},{v[3] / 1000.0:0.000},{v[4] / 1000.0:0.000},{v[5] / 1000.0:0.000},{d[i + 1]}"));
                 }
-                catch (IOException e) { Fail($"存不下来：{e.Message}"); return; }
+                catch (IOException e) { Fail(Lang.T("存不下来：{0}", e.Message)); return; }
                 samples++;
             }
         }
@@ -218,9 +218,9 @@ public sealed class Recorder
             return new
             {
                 phase = phase.ToString().ToLowerInvariant(),
-                title = s?.Do ?? "全部录完了",
-                pose = s?.Pose ?? "可以关掉这一页了",
-                hint = s?.Hint ?? "",
+                title = Lang.T(s?.Do ?? "全部录完了"),
+                pose = Lang.T(s?.Pose ?? "可以关掉这一页了"),
+                hint = s is null ? "" : Lang.T(s.Hint),
                 twice = s?.Id.Contains("double") ?? false,
                 daily = s?.Cues == 0,
                 cue = phase == Phase.Run ? cues : 0,

@@ -35,7 +35,7 @@ sealed class Guard : IDisposable
                 }
                 catch (Exception e) when (e is IOException or InvalidOperationException)
                 {
-                    Log.Add("防卡键守护已重启");
+                    Log.Add(Lang.T("防卡键守护已重启"));
                     Start();
                 }
             }

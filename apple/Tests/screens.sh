@@ -16,7 +16,7 @@ shoot() {
   local size=$1 udid=$2 name=$3; shift 3
   xcrun simctl terminate "$udid" app.pinchremote.watchkitapp 2>/dev/null || true
   local pid
-  pid=$(xcrun simctl launch "$udid" app.pinchremote.watchkitapp "$@" | awk '{print $NF}')
+  pid=$(xcrun simctl launch "$udid" app.pinchremote.watchkitapp "$@" -AppleLanguages "(zh-Hans)" | awk '{print $NF}')
   sleep 6
   alive "$pid" "$size-$name"
   xcrun simctl io "$udid" screenshot "build/screens/$size-$name.png" >/dev/null 2>&1
@@ -44,7 +44,7 @@ phone() {
   for look in light dark; do
     xcrun simctl ui "$udid" appearance $look
     xcrun simctl terminate "$udid" app.pinchremote 2>/dev/null || true
-    pid=$(xcrun simctl launch "$udid" app.pinchremote -demo $([ $look = dark ] && echo both || echo none) | awk '{print $NF}'); sleep 8
+    pid=$(xcrun simctl launch "$udid" app.pinchremote -demo $([ $look = dark ] && echo both || echo none) -AppleLanguages "(zh-Hans)" | awk '{print $NF}'); sleep 8
     alive "$pid" "phone-$look"
     xcrun simctl io "$udid" screenshot "build/screens/phone-$look.png" >/dev/null 2>&1
     late phone "$udid" "$look"
@@ -57,6 +57,21 @@ phone() {
     -resultBundlePath build/home.xcresult CODE_SIGN_IDENTITY=- ARCHS=x86_64 2>&1 | grep -E 'error|Test Case|TEST|XCTAssert|failed' | tail -30 || true
   xcrun xcresulttool export attachments --path build/home.xcresult --output-path build/screens/home || true
 }
+# Every language, on the smallest watch or an iPhone: `screens.sh languages Watch` or `languages Phone`.
+languages() {
+  local os=iOS type=iPhone-16 rt udid
+  [ "$1" = Phone ] || { os=watchOS; type=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; print([d["identifier"] for d in json.load(sys.stdin)["devicetypes"] if "Series 11" in d["name"] and "42mm" in d["name"]][0].split(".")[-1])'); }
+  rt=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]==sys.argv[1] and r["isAvailable"]][-1])' "$os")
+  udid=$(xcrun simctl create shot-languages "com.apple.CoreSimulator.SimDeviceType.$type" "$rt")
+  xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
+  local failed=0
+  xcodebuild test -project PinchRemote.xcodeproj -scheme "LanguageTests$1" -destination "id=$udid" -derivedDataPath build/languages \
+    -resultBundlePath build/languages.xcresult CODE_SIGN_IDENTITY=- ARCHS=x86_64 > build/languages.log 2>&1 || failed=1
+  grep -E 'error:|SCREEN|Test Case|TEST ' build/languages.log || tail -40 build/languages.log
+  xcrun xcresulttool export attachments --path build/languages.xcresult --output-path build/screens || true
+  return $failed
+}
+if [ "$1" = languages ]; then languages "$2"; exit; fi
 if [ "$1" = phone ]; then phone; [ ! -e build/crashed ]; exit; fi
 face "$1"
 [ ! -e build/crashed ]

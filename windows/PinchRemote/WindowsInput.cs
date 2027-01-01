@@ -62,6 +62,6 @@ static class WindowsInput
 
     static void Send(Input input)
     {
-        if (SendInput(1, [input], Marshal.SizeOf<Input>()) != 1) Log.Add($"Windows 没有接受这次按键（{Marshal.GetLastWin32Error()}）");
+        if (SendInput(1, [input], Marshal.SizeOf<Input>()) != 1) Log.Add(Lang.T("Windows 没有接受这次按键（{0}）", Marshal.GetLastWin32Error()));
     }
 }

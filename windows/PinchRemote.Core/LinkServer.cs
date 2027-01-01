@@ -33,6 +33,8 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// Events run on the caller's thread while no lock is held.
     public event Action? Changed;
     public event Action<string>? Log;
+    /// What the watch made of a pinch. Goes into recordings, so the wording never changes.
+    public event Action<string>? Pinched;
     public event Action<ushort>? Tapped;
     public event Action? PadWanted;
     /// Pointer (dx, dy) or, with dx 0 and true, the wheel.
@@ -83,7 +85,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             if (session?.Central != central) return;
             EndSession();
         }
-        Log?.Invoke("手表断开，已松开所有按键");
+        Log?.Invoke(Lang.T("手表断开，已松开所有按键"));
         Changed?.Invoke();
     }
 
@@ -116,7 +118,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             nonce = RandomNumberGenerator.GetBytes(Protocol.NonceSize);
             name = device.Name;
         }
-        Log?.Invoke($"已连接：{name}");
+        Log?.Invoke(Lang.T("已连接：{0}", name));
         Changed?.Invoke();
     }
 
@@ -168,8 +170,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
                     break;
                 case FrameType.Note when d.Length == 12:
                     var n = Protocol.Shorts(d);
-                    after = () => Log?.Invoke($"捏合 {(n[0] == 2 ? "双击" : "单击")} 力度 {n[1] / 1000.0:0.00}"
-                        + (n[2] == 0 ? "" : $"，第二下 {n[2]} 毫秒 强度 {n[3] / 100.0:0.00} 相似 {n[4] / 100.0:0.00} 分 {n[5] / 100.0:0.0}"));
+                    after = () => { Pinched?.Invoke(Describe(n, Lang.Source)); Log?.Invoke(Describe(n, Lang.Current)); };
                     break;
                 case FrameType.Stick when d.Length == 5 && d[0] < 2 && f.Seq > s.LastStick:
                     s.LastStick = f.Seq;
@@ -180,6 +181,10 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
         }
         after?.Invoke();
     }
+
+    static string Describe(short[] n, string language) =>
+        Lang.In(language, n[0] == 2 ? "捏合 双击 力度 {0:0.00}" : "捏合 单击 力度 {0:0.00}", n[1] / 1000.0)
+        + (n[2] == 0 ? "" : Lang.In(language, "，第二下 {0} 毫秒 强度 {1:0.00} 相似 {2:0.00} 分 {3:0.0}", n[2], n[3] / 100.0, n[4] / 100.0, n[5] / 100.0));
 
     // Pairing, only while the user has it open: write [1][watch key][watch nonce][id][name],
     // read [1][pc key][pc nonce][proof]. The first watch to ask gets in and closes it.
@@ -220,7 +225,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             paired = (central, reply);
             pairingUntil = 0;
         }
-        Log?.Invoke($"已配对：{name}");
+        Log?.Invoke(Lang.T("已配对：{0}", name));
         Changed?.Invoke();
     }
 }

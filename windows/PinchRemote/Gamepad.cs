@@ -1,6 +1,7 @@
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
+using PinchRemote.Core;
 
 namespace PinchRemote;
 
@@ -33,12 +34,12 @@ sealed class Gamepad : IDisposable
                 var p = client.CreateXbox360Controller();
                 p.Connect();
                 pad = p;
-                Log.Add("虚拟手柄已接入");
+                Log.Add(Lang.T("虚拟手柄已接入"));
                 return true;
             }
             catch (Exception e)
             {
-                if (!complained) Log.Add($"虚拟手柄不可用，需要安装 ViGEmBus（{e.GetType().Name}）");
+                if (!complained) Log.Add(Lang.T("虚拟手柄不可用，需要安装 ViGEmBus（{0}）", e.GetType().Name));
                 complained = true;
                 return false;
             }
@@ -70,7 +71,7 @@ sealed class Gamepad : IDisposable
     {
         lock (gate)
         {
-            try { pad?.Disconnect(); } catch (Exception e) { Log.Add($"拔出手柄失败：{e.GetType().Name}"); }
+            try { pad?.Disconnect(); } catch (Exception e) { Log.Add(Lang.T("拔出手柄失败：{0}", e.GetType().Name)); }
             pad = null;
             client?.Dispose();
             client = null;

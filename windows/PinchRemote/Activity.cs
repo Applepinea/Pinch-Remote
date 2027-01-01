@@ -25,9 +25,9 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio,
         if (InputEngine.CrownKey(use, up) is var key and not 0) last = key;
         turn = use switch
         {
-            CrownUse.Sideways => up ? "向右滚动" : "向左滚动",
-            CrownUse.Zoom => up ? "放大" : "缩小",
-            CrownUse.Tabs => up ? "上一个标签页" : "下一个标签页",
+            CrownUse.Sideways => up ? Lang.T("向右滚动") : Lang.T("向左滚动"),
+            CrownUse.Zoom => up ? Lang.T("放大") : Lang.T("缩小"),
+            CrownUse.Tabs => up ? Lang.T("上一个标签页") : Lang.T("下一个标签页"),
             _ => KeyCodes.Name((ushort)last),
         };
         Interlocked.Add(ref turns, Math.Abs(notches));
@@ -44,7 +44,7 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio,
             radio = radio(),
             interval = interval?.Invoke() ?? 0,
             down = engine.Down.Select(k => (int)k),
-            taps, last, name = last == 0 ? "" : KeyCodes.Name((ushort)last),
+            taps, last, name = last == 0 ? "" : KeyCodes.Name((ushort)last), brief = last == 0 ? "" : KeyCodes.Brief((ushort)last),
             x, y, wheel, turn, turns,
             left = new[] { l.X, l.Y }, right = new[] { r.X, r.Y },
         })!.AsObject();

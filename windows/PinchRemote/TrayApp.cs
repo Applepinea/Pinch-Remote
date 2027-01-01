@@ -30,7 +30,7 @@ sealed class TrayApp : ApplicationContext
         public void Set(ushort key, bool down)
         {
             try { if (KeyCodes.IsPad(key)) pad.Set(key, down); else WindowsInput.Set(key, down); }
-            catch (Exception e) { Log.Add($"{KeyCodes.Name(key)} 没有送达：{e.Message}"); }
+            catch (Exception e) { Log.Add(Lang.T("{0} 没有送达：{1}", KeyCodes.Name(key), e.Message)); }
         }
 
         public void Move(int dx, int dy) => WindowsInput.Move(dx, dy);
@@ -38,7 +38,7 @@ sealed class TrayApp : ApplicationContext
         public void ScrollSideways(int delta) => WindowsInput.ScrollSideways(delta);
         public void Stick(int side, short x, short y)
         {
-            try { pad.Stick(side, x, y); } catch (Exception e) { Log.Add($"摇杆没有送达：{e.Message}"); }
+            try { pad.Stick(side, x, y); } catch (Exception e) { Log.Add(Lang.T("摇杆没有送达：{0}", e.Message)); }
         }
     }
 
@@ -52,7 +52,7 @@ sealed class TrayApp : ApplicationContext
         server.Log += t => Log.Add(t);
         pointing = new(engine, server);
         recorder = new(server);
-        server.Tapped += k => Log.Add($"按下 {KeyCodes.Name(k)}", keep: false);
+        server.Tapped += k => Log.Add(Lang.T("按下 {0}", KeyCodes.Name(k)), keep: false);
         server.PadWanted += () => pad.Plug();
         radio = new(server);
         activity = new(server, engine, () => radio.Status, () => (int)Math.Round(radio.Interval));
@@ -65,14 +65,14 @@ sealed class TrayApp : ApplicationContext
         web.StartPage();
         web.Wifi = File.Exists(wifiFlag);
 
-        pause = new("暂停控制", null, (_, _) => TogglePause());
+        pause = new(Lang.T("暂停控制"), null, (_, _) => TogglePause());
         var menu = new ContextMenuStrip();
-        menu.Items.Add("打开", null, (_, _) => ShowForm());
-        menu.Items.Add("配对手表…", null, (_, _) => { server.OpenPairing(); ShowForm(); });
-        menu.Items.Add("在浏览器里看状态", null, (_, _) => OpenPage());
+        menu.Items.Add(Lang.T("打开"), null, (_, _) => ShowForm());
+        menu.Items.Add(Lang.T("配对手表…"), null, (_, _) => { server.OpenPairing(); ShowForm(); });
+        menu.Items.Add(Lang.T("在浏览器里看状态"), null, (_, _) => OpenPage());
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => ExitThread());
+        menu.Items.Add(Lang.T("退出"), null, (_, _) => ExitThread());
         icon = new() { Icon = Draw(Color.Gray), Text = "Pinch Remote", ContextMenuStrip = menu, Visible = true };
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowForm(); };
         refresh.Tick += (_, _) => Refresh();
@@ -91,7 +91,7 @@ sealed class TrayApp : ApplicationContext
     void TogglePause()
     {
         engine.Paused = !engine.Paused;
-        Log.Add(engine.Paused ? "已暂停，所有按键已松开" : "继续控制");
+        Log.Add(engine.Paused ? Lang.T("已暂停，所有按键已松开") : Lang.T("继续控制"));
         Refresh();
     }
 
@@ -113,20 +113,21 @@ sealed class TrayApp : ApplicationContext
             Directory.CreateDirectory(Log.Folder);
             if (web.Wifi) File.WriteAllText(wifiFlag, ""); else File.Delete(wifiFlag);
         }
-        catch (IOException e) { Log.Add($"Wi‑Fi 设置没有存下来：{e.Message}"); }
+        catch (IOException e) { Log.Add(Lang.T("Wi‑Fi 设置没有存下来：{0}", e.Message)); }
     }
 
     void Refresh()
     {
         web.Tick();
-        var state = engine.Paused ? "已暂停" : server.ConnectedName is { } n ? $"已连接 {n}" : radio.Status;
+        var state = engine.Paused ? Lang.T("已暂停") : server.ConnectedName is { } n ? Lang.T("已连接 {0}", n) : radio.Status;
         if (state == shown) return;
         shown = state;
         pause.Checked = engine.Paused;
         var old = icon.Icon;
         icon.Icon = Draw(engine.Paused ? Color.Firebrick : server.ConnectedName is null ? Color.Gray : Color.FromArgb(159, 140, 232));
         old?.Dispose();
-        icon.Text = $"Pinch Remote：{state}"[..Math.Min(60, 13 + state.Length)];
+        var tip = Lang.T("Pinch Remote：{0}", state);
+        icon.Text = tip[..Math.Min(60, tip.Length)];
     }
 
     static Icon Draw(Color light)

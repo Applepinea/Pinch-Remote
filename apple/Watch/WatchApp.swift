@@ -64,6 +64,8 @@ struct RootView: View {
         case "pinch": return [.settings, .pinch]
         case "gyro": return [.settings, .gyro]
         case "crown": return [.settings, .crown]
+        case "haptic": return [.settings, .haptic]
+        case "pair": return [.settings, .pair]
         default: break
         }
         #endif
@@ -128,7 +130,7 @@ struct RemoteView: View {
             if controller.settings.gyro != .off {
                 // Tap to rest the pointer; tapping again also re-centres.
                 Button { controller.gyroPaused.toggle() } label: {
-                    Label(controller.gyroPaused ? "已停" : controller.settings.gyro.rawValue, systemImage: "gyroscope")
+                    Label(controller.gyroPaused ? L("已停") : L(controller.settings.gyro.rawValue), systemImage: "gyroscope")
                         .font(.caption2).lineLimit(1)
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .foregroundStyle(controller.gyroPaused ? Palette.shell : Palette.night)
@@ -163,22 +165,22 @@ struct RemoteView: View {
         .buttonStyle(Keycap(slot: slot, lit: controller.lit == slot, ready: controller.status == .ready, radius: big ? 30 : 22) {
             if $0 { controller.press(slot) } else { controller.release() }
         })
-        .accessibilityLabel("\(slot.rawValue)，\(Keys.name(controller.settings[slot]))")
+        .accessibilityLabel(L("%@，%@", L(slot.rawValue), Keys.name(controller.settings[slot])))
     }
 
     private func name(_ slot: Slot) -> some View {
         Text(Keys.name(controller.settings[slot])).lineLimit(1).minimumScaleFactor(0.5)
     }
 
-    private func caption(_ slot: Slot) -> some View { Text(slot.rawValue).opacity(0.75).fixedSize() }
+    private func caption(_ slot: Slot) -> some View { Text(L(slot.rawValue)).opacity(0.75).fixedSize() }
 
     private var statusText: String {
         switch controller.status {
         case .unavailable(let why): why
-        case .pairing, .searching: "正在找电脑…"
-        case .connecting: "正在连接…"
-        case .paused: "电脑已暂停"
-        case .ready: "已连接"
+        case .pairing, .searching: L("正在找电脑…")
+        case .connecting: L("正在连接…")
+        case .paused: L("电脑已暂停")
+        case .ready: L("已连接")
         }
     }
 }
@@ -214,8 +216,28 @@ private struct Page<Content: View>: View {
 
     var body: some View {
         List { content.listItemTint(Palette.slate) }
-            .navigationTitle(title)
+            .navigationTitle(L(title))
             .tint(Palette.lavender)
+    }
+}
+
+/// A name and its value, under each other where a language needs the room.
+private struct Row: View {
+    let title: String, value: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(L(title)).fixedSize()
+                Spacer()
+                Text(value).foregroundStyle(Palette.lavender).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L(title))
+                Text(value).foregroundStyle(Palette.lavender).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -242,25 +264,19 @@ struct SettingsView: View {
                 ForEach(Slot.allCases, id: \.self) { slot in row(slot.rawValue, Keys.name(s[slot]), .slot(slot)) }
             }
             Section {
-                row("陀螺仪", s.gyro.rawValue, .gyro)
-                row("表冠", s.crown.rawValue, .crown)
+                row("陀螺仪", L(s.gyro.rawValue), .gyro)
+                row("表冠", L(s.crown.rawValue), .crown)
                 row("捏合识别", s.gesture.label, .pinch)
-                row("震动", s.haptic.rawValue, .haptic)
+                row("震动", L(s.haptic.rawValue), .haptic)
                 NavigationLink("换一台电脑", value: Route.pair)
             } footer: {
-                Text(verbatim: "版本 \(About.version)\n\(About.licence)\n\(About.site)\n\(About.address)").padding(.top, 8)
+                Text(verbatim: [L("版本 %@", About.version), About.licence, About.site, About.address].joined(separator: "\n")).padding(.top, 8)
             }
         }
     }
 
     private func row(_ title: String, _ value: String, _ route: Route) -> some View {
-        NavigationLink(value: route) {
-            HStack {
-                Text(title).fixedSize()
-                Spacer()
-                Text(value).foregroundStyle(Palette.lavender).lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }
+        NavigationLink(value: route) { Row(title: title, value: value) }
     }
 }
 
@@ -274,14 +290,10 @@ struct SlotView: View {
         Page(title: slot.rawValue) {
             ForEach(Keys.Group.allCases, id: \.self) { group in
                 NavigationLink(value: Route.keys(slot, group)) {
-                    HStack {
-                        Text(group.rawValue)
-                        Spacer()
-                        if Keys.group(code) == group { Text(Keys.name(code)).foregroundStyle(Palette.lavender) }
-                    }
+                    Row(title: group.rawValue, value: Keys.group(code) == group ? Keys.name(code) : "")
                 }
             }
-            Button { controller.settings[slot] = 0 } label: { Choice("不使用", chosen: code == 0) }
+            Button { controller.settings[slot] = 0 } label: { Choice(L("不使用"), chosen: code == 0) }
         }
     }
 }
@@ -311,7 +323,7 @@ struct KeysView: View {
             }
             if expanded {
                 ForEach(Keys.more(group), id: \.title) { section in
-                    Section(section.title) {
+                    Section(L(section.title)) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 4)], spacing: 4) {
                             ForEach(section.keys, id: \.code) { key in
                                 Button { choose(key.code) } label: {
@@ -347,7 +359,7 @@ struct GyroView: View {
         Page(title: "陀螺仪") {
             Section {
                 ForEach(Gyro.allCases, id: \.self) { g in
-                    Button { controller.settings.gyro = g } label: { Choice(g.rawValue, chosen: g == controller.settings.gyro) }
+                    Button { controller.settings.gyro = g } label: { Choice(L(g.rawValue), chosen: g == controller.settings.gyro) }
                 }
             } footer: {
                 Text("转动手腕来控制。主界面可以随时点一下暂停，再点一下回到中心。")
@@ -376,7 +388,7 @@ struct CrownView: View {
         Page(title: "表冠") {
             Section {
                 ForEach(Crown.allCases, id: \.self) { c in
-                    Button { controller.settings.crown = c } label: { Choice(c.rawValue, chosen: c == controller.settings.crown) }
+                    Button { controller.settings.crown = c } label: { Choice(L(c.rawValue), chosen: c == controller.settings.crown) }
                 }
             } footer: {
                 Text("往上转：音量加、放大、向右。")
@@ -395,7 +407,7 @@ struct HapticView: View {
                     Button {
                         controller.settings.haptic = h
                         if let t = h.type { WKInterfaceDevice.current().play(t) }
-                    } label: { Choice(h.rawValue, chosen: h == controller.settings.haptic) }
+                    } label: { Choice(L(h.rawValue), chosen: h == controller.settings.haptic) }
                 }
             } footer: {
                 Text("点一下就能感觉到。没有震动就是没发出去。")
@@ -440,11 +452,7 @@ struct StepSlider: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(stepLabel(step, standard: standard)).foregroundStyle(Palette.lavender)
-            }
+            Row(title: title, value: stepLabel(step, standard: standard))
             Slider(value: Binding(get: { Double(step) }, set: { step = Int($0.rounded()) }), in: -3...3, step: 1)
         }
     }

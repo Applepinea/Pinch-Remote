@@ -39,6 +39,7 @@ final class HomeTests: XCTestCase {
 
     func testChosenInApp() {
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)"]
         for (choice, name) in [("深色", "dark"), ("浅色", "light"), ("自动", "auto")] {
             app.launch()
             for _ in 0..<3 { app.swipeUp() }

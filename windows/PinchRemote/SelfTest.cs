@@ -110,7 +110,7 @@ static class SelfTest
             // Fails while the program itself is running, which holds the radio.
             using var radio = new Radio(new(engine, new None(), () => 0));
             var state = radio.Advertise().GetAwaiter().GetResult();
-            Check($"bluetooth: {state}", state == "等待手表连接");
+            Check($"bluetooth: {state}", state == Lang.T("等待手表连接"));
         }
         catch (Exception e) { Check(e.ToString(), false); }
         finally { WindowsInput.Set(Shift, false); }

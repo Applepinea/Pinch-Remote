@@ -21,7 +21,7 @@ sealed class DeviceStore : IDeviceStore
         }
         catch (Exception e) when (e is CryptographicException or JsonException or IOException)
         {
-            Log.Add("读不出已配对的手表，请重新配对");
+            Log.Add(Lang.T("读不出已配对的手表，请重新配对"));
         }
     }
 
@@ -39,6 +39,6 @@ sealed class DeviceStore : IDeviceStore
             File.WriteAllBytes(temp, ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(next), null, DataProtectionScope.CurrentUser));
             File.Move(temp, file, true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add($"配对没有存到磁盘：{e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Add(Lang.T("配对没有存到磁盘：{0}", e.Message)); }
     }
 }
