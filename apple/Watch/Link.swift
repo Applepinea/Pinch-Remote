@@ -14,6 +14,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     var onRoundTrip: ((Double) -> Void)?
     /// The PC is calibrating: it wants pointer movement whatever the settings are.
     var onCalibrating: ((Bool) -> Void)?
+    /// The PC is recording: it wants the raw motion.
+    var onRecording: ((Bool) -> Void)?
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -111,6 +113,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func scroll(_ delta: Int16, as use: UInt8) { send(.scroll, Wire.bytes(delta) + Data([use])) }
     /// Forget the pointer calibration.
     func resetPointing() { send(.reset, Data()) }
+    func motion(_ samples: Data) { send(.motion, samples) }
     /// What a pinch looked like, for the PC's log.
     func note(_ values: [Int16]) { send(.note, values.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     /// dx, dy pairs, one for every 10 ms.
@@ -194,6 +197,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         readStart = nil
         outbox = []
         onCalibrating?(false)
+        onRecording?(false)
     }
 
     private func disconnect() {
@@ -320,6 +324,7 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             let now: Status = state == .paused ? .paused : .ready
             learnHost(d)
             onCalibrating?(d.count >= 24 && d[23] == 1)
+            onRecording?(d.count >= 24 && d[23] == 2)
             guard status != now else { return }
             outbox = []
             status = now

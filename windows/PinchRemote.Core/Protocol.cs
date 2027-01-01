@@ -116,6 +116,8 @@ public enum FrameType : byte
     Reset = 7,
     /// What a recognised pinch looked like, for the log. Six signed 16-bit numbers.
     Note = 8,
+    /// Raw wrist motion, only while the PC is recording: see docs/PROTOCOL.md.
+    Motion = 9,
 }
 
 public enum CrownUse : byte { Wheel = 0, Sideways = 1, Zoom = 2, Volume = 3, UpDown = 4, LeftRight = 5, Tabs = 6 }

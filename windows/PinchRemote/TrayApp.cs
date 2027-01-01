@@ -18,6 +18,7 @@ sealed class TrayApp : ApplicationContext
     readonly Ticker tick;
     readonly Activity activity;
     readonly Pointing pointing;
+    readonly Recorder recorder;
     readonly NotifyIcon icon;
     readonly ToolStripMenuItem pause;
     readonly System.Windows.Forms.Timer refresh = new() { Interval = 200 };
@@ -50,6 +51,7 @@ sealed class TrayApp : ApplicationContext
         server = made = new(engine, store, () => Environment.TickCount64) { WifiAddress = web.Address };
         server.Log += t => Log.Add(t);
         pointing = new(engine, server);
+        recorder = new(server);
         server.Tapped += k => Log.Add($"按下 {KeyCodes.Name(k)}", keep: false);
         server.PadWanted += () => pad.Plug();
         radio = new(server);
@@ -95,7 +97,7 @@ sealed class TrayApp : ApplicationContext
 
     void ShowForm()
     {
-        if (form is null || form.IsDisposed) form = new(new(server, engine, store, activity, pointing, TogglePause, OpenPage, () => web.Wifi, SetWifi));
+        if (form is null || form.IsDisposed) form = new(new(server, engine, store, activity, pointing, recorder, TogglePause, OpenPage, () => web.Wifi, SetWifi));
         form.Show();
         form.Activate();
     }
@@ -156,6 +158,7 @@ sealed class TrayApp : ApplicationContext
         SystemEvents.PowerModeChanged -= Interrupted;
         SystemEvents.SessionEnding -= Interrupted;
         engine.Paused = true;
+        recorder.Stop();
         radio.Dispose();
         web.Dispose();
         tick.Dispose();

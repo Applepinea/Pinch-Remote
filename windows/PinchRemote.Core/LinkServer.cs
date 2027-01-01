@@ -53,6 +53,14 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     }
     Action<IReadOnlyList<(int X, int Y)>>? calibrating;
 
+    /// While set, the watch sends its raw motion, which goes here, and nothing reaches Windows.
+    public Action<byte[]>? Recording
+    {
+        get { lock (gate) return recording; }
+        set { lock (gate) { recording = value; engine.ReleaseAll(); } }
+    }
+    Action<byte[]>? recording;
+
     public string? ConnectedName { get { lock (gate) return session?.Device.Name; } }
     public bool PairingOpen { get { lock (gate) return nowMs() < pairingUntil; } }
     public void OpenPairing() { lock (gate) { paired = null; pairingUntil = nowMs() + PairingWindowMs; } Changed?.Invoke(); }
@@ -87,8 +95,8 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     {
         lock (gate)
         {
-            var state = session?.Central != central ? LinkState.NoSession : engine.Paused && calibrating is null ? LinkState.Paused : LinkState.Ready;
-            return [(byte)state, .. nonce, .. WifiAddress(), (byte)(calibrating is null ? 0 : 1)];
+            var state = session?.Central != central ? LinkState.NoSession : engine.Paused && calibrating is null && recording is null ? LinkState.Paused : LinkState.Ready;
+            return [(byte)state, .. nonce, .. WifiAddress(), (byte)(calibrating is not null ? 1 : recording is not null ? 2 : 0)];
         }
     }
 
@@ -123,6 +131,10 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             if (calibrating is { } sink)
             {
                 if (f.Type == FrameType.Move && Protocol.ParseMoves(d) is { } hand) after = () => sink(hand);
+            }
+            else if (recording is { } raw && f.Type != FrameType.Note)
+            {
+                if (f.Type == FrameType.Motion && d.Length > 4 && (d.Length - 4) % 14 == 0) after = () => raw(d);
             }
             else
             switch (f.Type)

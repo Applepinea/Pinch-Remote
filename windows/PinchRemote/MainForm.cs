@@ -8,7 +8,7 @@ using PinchRemote.Core;
 namespace PinchRemote;
 
 /// What the window can do besides showing the page. The page in a browser gets none of this.
-sealed record Controls(LinkServer Server, InputEngine Engine, DeviceStore Store, Activity Activity, Pointing Pointing,
+sealed record Controls(LinkServer Server, InputEngine Engine, DeviceStore Store, Activity Activity, Pointing Pointing, Recorder Recorder,
     Action TogglePause, Action OpenPage, Func<bool> Wifi, Action<bool> SetWifi);
 
 /// The page, in a window, with the controls switched on. Closing it leaves the tray program running.
@@ -41,7 +41,7 @@ sealed class MainForm : Form
         Controls.Add(view);
         Load += async (_, _) => await Open();
         timer.Tick += (_, _) => Push();
-        FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); };
+        FormClosed += (_, _) => { timer.Dispose(); app.Pointing.Stop(); app.Recorder.Stop(); };
     }
 
     async Task Open()
@@ -82,6 +82,7 @@ sealed class MainForm : Form
         s["auto"] = auto;
         s["log"] = new JsonArray([.. Log.Recent().Take(60).Select(l => (JsonNode)l)]);
         s["calib"] = JsonSerializer.SerializeToNode(app.Pointing.State());
+        s["rec"] = JsonSerializer.SerializeToNode(app.Recorder.State());
         var now = s.ToJsonString();
         if (now == sent) return;
         view.CoreWebView2.PostWebMessageAsJson(sent = now);
@@ -100,7 +101,9 @@ sealed class MainForm : Form
             case "wifi": app.SetWifi(value == "1"); break;
             case "auto": Autostart.On = value == "1"; auto = Autostart.On; break;
             case "page": app.OpenPage(); break;
-            case "calib-start": app.Pointing.Start(); break;
+            case "rec-next": app.Recorder.Next(); break;
+            case "rec-stop": app.Recorder.Stop(); break;
+            case "calib-start": app.Recorder.Stop(); app.Pointing.Start(); break;
             case "calib-stop": app.Pointing.Stop(); break;
             case "calib-keep": app.Pointing.Keep(); break;
             case "calib-clear": app.Pointing.Clear(); break;

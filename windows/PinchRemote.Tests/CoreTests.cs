@@ -312,6 +312,30 @@ public class CoreTests
         Assert.Equal("捏合 双击 力度 0.30，第二下 160 毫秒 强度 0.50 相似 -0.50 分 2.1", said);
     }
 
+    [Fact] public void While_recording_motion_is_kept_and_nothing_reaches_windows()
+    {
+        var w = Paired();
+        var got = new List<byte[]>(); var said = "";
+        server.Log += t => said = t;
+        server.Recording = got.Add;
+        Assert.Equal(2, server.ReadLink("w")[23]);
+        w.Raw(FrameType.Motion, new byte[4 + 14 * 2]);
+        w.Raw(FrameType.Motion, new byte[4 + 13]);
+        w.Raw(FrameType.Motion, new byte[4]);
+        w.Send(FrameType.Tap, 0x0101);
+        w.Raw(FrameType.Move, 5, 0, 0, 0);
+        w.Raw(FrameType.Note, new byte[12]);
+        Wait(60);
+        Assert.Equal(32, Assert.Single(got).Length);
+        Assert.StartsWith("捏合", said);
+        Assert.Empty(keys.Log);
+        Assert.Equal(0, keys.X);
+        server.Recording = null;
+        Assert.Equal(0, server.ReadLink("w")[23]);
+        w.Raw(FrameType.Motion, new byte[18]);
+        Assert.Single(got);
+    }
+
     [Fact] public void A_lump_of_movement_is_played_evenly()
     {
         engine.Move([(4, 0), (4, 0), (4, 0), (4, 0)]);

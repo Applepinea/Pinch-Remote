@@ -60,6 +60,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private var skipLitDouble = false
     private var deafUntil = 0.0
     private var calibrating = false
+    private var recording = false
+    /// Raw motion not sent yet, and the time of its last sample in ms.
+    private var raw = (data: Data(), count: 0, at: UInt32(0))
     /// Pointer movement not sent yet: dx, dy for every 10 ms.
     private var moves: [Int16] = []
     private var movesAt = 0.0
@@ -83,6 +86,11 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
             self.calibrating = on
             self.aim.recenter()
             self.moves = []
+        }
+        link.onRecording = { [weak self] on in
+            guard let self, on != self.recording else { return }
+            self.recording = on
+            self.raw = (Data(), 0, 0)
         }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
@@ -272,7 +280,8 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     private func feed(_ m: CMDeviceMotion) {
         let a = m.userAcceleration, w = m.rotationRate, g = m.gravity
-        if gyro != .off || calibrating {
+        if recording { record(m) }
+        if calibrating || gyro != .off && !recording {
             aim.add(time: m.timestamp, rotation: .init(x: w.x, y: w.y, z: w.z),
                     gravity: .init(x: g.x, y: g.y, z: g.z), acceleration: .init(x: a.x, y: a.y, z: a.z))
             sendAim(m.timestamp)
@@ -286,6 +295,19 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         // Still recognised, so that it cannot turn into singles, but the system reports it.
         if found == .double && skipLitDouble && !dim { return }
         DispatchQueue.main.async { if self.onMainScreen { self.fire(found == .single ? .single : .double) } }
+    }
+
+    /// Eight samples at a time. The layout is in docs/PROTOCOL.md.
+    private func record(_ m: CMDeviceMotion) {
+        func short(_ v: Double, _ k: Double) -> Int16 { Int16(max(-32767, min(32767, v * k))) }
+        let now = UInt32(truncatingIfNeeded: Int(m.timestamp * 1000)), a = m.userAcceleration, w = m.rotationRate
+        if raw.count == 0 { raw = (Wire.bytes(now), 0, now) }
+        raw.data.append(UInt8(min(255, now &- raw.at)))
+        raw.data.append((m.timestamp < deafUntil ? 1 : 0) | (dim ? 2 : 0))
+        raw.data += Wire.bytes(short(a.x, 4096), short(a.y, 4096), short(a.z, 4096), short(w.x, 1000), short(w.y, 1000), short(w.z, 1000))
+        raw.at = now
+        raw.count += 1
+        if raw.count == 8 { link.motion(raw.data); raw.count = 0 }
     }
 
     private func sendAim(_ now: Double) {
