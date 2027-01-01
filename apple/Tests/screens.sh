@@ -33,6 +33,7 @@ face() {
   shoot "$size" "$udid" warmup -demo ready
   for state in searching ready lit both gyro pairing searching; do shoot "$size" "$udid" "main-$state" -demo $state; [ $state != searching ] || late "$size" "$udid" "main-searching"; done
   for page in settings slot keyboard gyro crown pinch; do shoot "$size" "$udid" "$page" -demo ready -page $page; done
+  shoot "$size" "$udid" settings-end -demo ready -page settings -end YES
 }
 phone() {
   local app udid rt pid
@@ -41,6 +42,8 @@ phone() {
   udid=$(xcrun simctl create shot-phone com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$rt")
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" >/dev/null
   xcrun simctl install "$udid" "$app"
+  xcrun simctl launch "$udid" app.pinchremote -demo both -end YES >/dev/null; sleep 15
+  xcrun simctl io "$udid" screenshot build/screens/phone-end.png >/dev/null 2>&1
   for look in light dark; do
     xcrun simctl ui "$udid" appearance $look
     xcrun simctl terminate "$udid" app.pinchremote 2>/dev/null || true

@@ -80,6 +80,7 @@ sealed class MainForm : Form
         s["devices"] = JsonSerializer.SerializeToNode(app.Store.All.Select(d => new { id = d.Id, name = d.Name }));
         s["wifi"] = app.Wifi();
         s["auto"] = auto;
+        s["version"] = typeof(MainForm).Assembly.GetName().Version?.ToString(3);
         s["log"] = new JsonArray([.. Log.Recent().Take(60).Select(l => (JsonNode)l)]);
         s["calib"] = JsonSerializer.SerializeToNode(app.Pointing.State());
         app.Recorder.Tick();
@@ -102,6 +103,9 @@ sealed class MainForm : Form
             case "wifi": app.SetWifi(value == "1"); break;
             case "auto": Autostart.On = value == "1"; auto = Autostart.On; break;
             case "page": app.OpenPage(); break;
+            case "home":
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Applepinea/Pinch-Remote") { UseShellExecute = true })?.Dispose();
+                break;
             case "rec-open": app.Pointing.Stop(); app.Recorder.Open(); break;
             case "rec-close": app.Recorder.Close(); break;
             case "rec-toggle": app.Recorder.Toggle(); break;

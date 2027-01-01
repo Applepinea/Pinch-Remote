@@ -74,6 +74,16 @@ struct Settings: Codable, Equatable {
     var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
 }
 
+/// Shown small at the end of the settings.
+enum About {
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    static let author = "Applepinea"
+    static let licence = "开源软件，AGPL‑3.0"
+    static let home = URL(string: "https://github.com/Applepinea/Pinch-Remote")!
+    /// For the screenshots: start at the end of the page.
+    static let atEnd = UserDefaults.standard.bool(forKey: "end")
+}
+
 extension PinchDetector.Gesture {
     var label: String {
         switch self {

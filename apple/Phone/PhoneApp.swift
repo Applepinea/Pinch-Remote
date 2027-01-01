@@ -107,9 +107,15 @@ struct ConfigView: View {
                 } footer: {
                     Text("自动：跟随主屏幕的图标外观。")
                 }
+                Section {
+                    Link("项目主页和反馈", destination: About.home)
+                } footer: {
+                    Text("版本 \(About.version) · 作者 \(About.author) · \(About.licence)")
+                }
                 }
                 .listRowBackground(Look.card)
             }
+            .defaultScrollAnchor(About.atEnd ? .bottom : nil)
             .scrollContentBackground(.hidden)
             .background(Look.back)
             .navigationTitle("Pinch Remote")

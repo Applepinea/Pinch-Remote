@@ -214,6 +214,7 @@ private struct Page<Content: View>: View {
 
     var body: some View {
         List { content.listItemTint(Palette.slate) }
+            .defaultScrollAnchor(About.atEnd ? .bottom : nil)
             .navigationTitle(title)
             .tint(Palette.lavender)
     }
@@ -247,6 +248,8 @@ struct SettingsView: View {
                 row("捏合识别", s.gesture.label, .pinch)
                 row("震动", s.haptic.rawValue, .haptic)
                 NavigationLink("换一台电脑", value: Route.pair)
+            } footer: {
+                Text("版本 \(About.version)\n作者 \(About.author)\n\(About.licence)").padding(.top, 8)
             }
         }
     }
