@@ -214,7 +214,6 @@ private struct Page<Content: View>: View {
 
     var body: some View {
         List { content.listItemTint(Palette.slate) }
-            .defaultScrollAnchor(About.atEnd ? .bottom : nil)
             .navigationTitle(title)
             .tint(Palette.lavender)
     }

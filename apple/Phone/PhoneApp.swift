@@ -116,7 +116,6 @@ struct ConfigView: View {
                 }
                 .listRowBackground(Look.card)
             }
-            .defaultScrollAnchor(About.atEnd ? .bottom : nil)
             .scrollContentBackground(.hidden)
             .background(Look.back)
             .navigationTitle("Pinch Remote")
