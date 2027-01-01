@@ -79,7 +79,8 @@ enum About {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     static let address = "github.com/Applepinea/Pinch-Remote"
     static let licence = "开源软件，AGPL‑3.0"
-    static let home = URL(string: "https://" + address)!
+    static let site = "csacsa.cn"
+    static func url(_ address: String) -> URL { URL(string: "https://" + address)! }
     /// For the screenshots: start at the end of the page.
     static let atEnd = UserDefaults.standard.bool(forKey: "end")
 }

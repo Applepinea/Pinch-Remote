@@ -108,7 +108,8 @@ struct ConfigView: View {
                     Text("自动：跟随主屏幕的图标外观。")
                 }
                 Section {
-                    Link(About.address, destination: About.home)
+                    Link("作者网站 \(About.site)", destination: About.url(About.site))
+                    Link(About.address, destination: About.url(About.address))
                 } footer: {
                     Text("版本 \(About.version) · \(About.licence)")
                 }

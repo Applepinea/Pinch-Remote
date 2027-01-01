@@ -37,7 +37,7 @@ footer{border-top:calc(5*var(--u)) solid var(--line);padding:calc(41*var(--u)) c
 #ball{fill:var(--on)}
 [hidden]{display:none!important}
 #more{position:absolute;top:12px;right:12px;bottom:12px;width:min(350px,calc(100% - 24px));background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
-#about{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:#6f6c7c}#about button{border:0;background:none;padding:0;color:inherit;font-size:12px;text-decoration:underline}
+#ver{width:100%}#about{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:#6f6c7c}#about button{border:0;background:none;padding:0;color:inherit;font-size:12px;text-decoration:underline}
 #more h2{font-size:14px;margin:4px 0 0}.row{display:flex;align-items:center;gap:10px}.row span{flex:1;min-width:0;overflow-wrap:anywhere}
 .row button{padding:2px 12px}.two button{flex:1;padding:7px 0}label.row{cursor:pointer;align-items:flex-start}input{accent-color:var(--on);width:17px;height:17px;margin:2px 0 0}
 small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:#6f6c7c;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -65,7 +65,7 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,"Microsoft YaHei U
   <h2>连接和启动</h2><label class="row"><input type="checkbox" id="wifi"><span>Wi‑Fi 备用<small>蓝牙连不上时用，会允许局域网连接</small></span></label>
   <label class="row"><input type="checkbox" id="auto"><span>开机自动启动<small>只在托盘里待命，不弹窗口</small></span></label>
   <button id="bpage">在浏览器里看状态</button>
-  <div id="about"><span id="ver"></span><button id="bhome">github.com/Applepinea/Pinch-Remote</button></div>
+  <div id="about"><span id="ver"></span><button id="bsite">csacsa.cn</button><button id="bhome">github.com/Applepinea/Pinch-Remote</button></div>
   <h2>记录</h2><div id="log"></div>
  </aside>
 </main>
@@ -208,7 +208,7 @@ function controls(s){
 $('ropen').onclick=()=>{menu(false);say('rec-open')};$('rclose').onclick=()=>say('rec-close');$('rgo').onclick=()=>say('rec-toggle');$('ragain').onclick=()=>say('rec-again');
 $('bpause').onclick=()=>say('pause');$('bpair').onclick=()=>say(s&&s.pairing?'unpair':'pair');
 $('bmore').onclick=()=>menu($('more').hidden);
-$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bhome').onclick=()=>say('home');$('bclear').onclick=()=>say('calib-clear');$('creset').onclick=()=>{say('calib-clear');say('calib-stop')};
+$('wifi').onchange=e=>say('wifi:'+(e.target.checked?1:0));$('auto').onchange=e=>say('auto:'+(e.target.checked?1:0));$('bpage').onclick=()=>say('page');$('bhome').onclick=()=>say('home');$('bsite').onclick=()=>say('site');$('bclear').onclick=()=>say('calib-clear');$('creset').onclick=()=>{say('calib-clear');say('calib-stop')};
 $('bcal').onclick=$('cagain').onclick=()=>say('calib-start');$('cstop').onclick=()=>say('calib-stop');$('ckeep').onclick=()=>say('calib-keep');
 addEventListener('keydown',e=>{if(rec&&e.key==' '&&!(rec.daily&&rec.phase!='idle')){e.preventDefault();if(!e.repeat)say('rec-toggle')}if(e.key=='Escape'){if(rec)say('rec-close');else if(cal)say('calib-stop');else menu(false)}});
 // ---- recording

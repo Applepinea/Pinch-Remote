@@ -74,6 +74,9 @@ sealed class MainForm : Form
         }
     }
 
+    static void Browse(string url) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+
     void Push()
     {
         var s = app.Activity.State();
@@ -103,9 +106,8 @@ sealed class MainForm : Form
             case "wifi": app.SetWifi(value == "1"); break;
             case "auto": Autostart.On = value == "1"; auto = Autostart.On; break;
             case "page": app.OpenPage(); break;
-            case "home":
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Applepinea/Pinch-Remote") { UseShellExecute = true })?.Dispose();
-                break;
+            case "home": Browse("https://github.com/Applepinea/Pinch-Remote"); break;
+            case "site": Browse("https://csacsa.cn/"); break;
             case "rec-open": app.Pointing.Stop(); app.Recorder.Open(); break;
             case "rec-close": app.Recorder.Close(); break;
             case "rec-toggle": app.Recorder.Toggle(); break;
