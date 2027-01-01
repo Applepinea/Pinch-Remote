@@ -62,6 +62,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private var calibrating = false
     private var recording = false
     /// Raw motion not sent yet, and the time of its last sample in ms.
+    private var rawSize = 1
     private var raw = (data: Data(), count: 0, at: UInt32(0))
     /// Pointer movement not sent yet: dx, dy for every 10 ms.
     private var moves: [Int16] = []
@@ -91,6 +92,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
             guard let self, on != self.recording else { return }
             self.recording = on
             self.raw = (Data(), 0, 0)
+            self.rawSize = 1    // answers the PC at once
         }
         sync.onSettings = { [weak self] s in
             guard let self else { return }
@@ -297,7 +299,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         DispatchQueue.main.async { if self.onMainScreen { self.fire(found == .single ? .single : .double) } }
     }
 
-    /// Eight samples at a time. The layout is in docs/PROTOCOL.md.
+    /// A few samples at a time, as many as fit in 95 bytes with the envelope. The layout is in docs/PROTOCOL.md.
     private func record(_ m: CMDeviceMotion) {
         func short(_ v: Double, _ k: Double) -> Int16 { Int16(max(-32767, min(32767, v * k))) }
         let now = UInt32(truncatingIfNeeded: Int(m.timestamp * 1000)), a = m.userAcceleration, w = m.rotationRate
@@ -307,7 +309,10 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         raw.data += Wire.bytes(short(a.x, 4096), short(a.y, 4096), short(a.z, 4096), short(w.x, 1000), short(w.y, 1000), short(w.z, 1000))
         raw.at = now
         raw.count += 1
-        if raw.count == 8 { link.motion(raw.data); raw.count = 0 }
+        guard raw.count >= rawSize else { return }
+        link.motion(raw.data)
+        raw.count = 0
+        rawSize = max(1, min(5, (link.room - 4) / 14))
     }
 
     private func sendAim(_ now: Double) {

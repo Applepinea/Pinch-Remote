@@ -114,6 +114,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     /// Forget the pointer calibration.
     func resetPointing() { send(.reset, Data()) }
     func motion(_ samples: Data) { send(.motion, samples) }
+    /// Most bytes one command can carry. The system drops a longer one without a word.
+    var room: Int { (byRadio ? peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 100 : 182) - 21 }
     /// What a pinch looked like, for the PC's log.
     func note(_ values: [Int16]) { send(.note, values.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     /// dx, dy pairs, one for every 10 ms.

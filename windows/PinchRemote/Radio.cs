@@ -112,6 +112,8 @@ sealed class Radio(LinkServer server) : IDisposable
         {
             if (!sessions.TryAdd(id, session)) return id;
             _ = SpeedUp(id);
+            Log.Add($"蓝牙每包最多 {session.MaxPduSize} 字节");
+            session.MaxPduSizeChanged += (s, _) => Log.Add($"蓝牙每包最多 {s.MaxPduSize} 字节");
             session.SessionStatusChanged += (s, e) =>
             {
                 if (e.Status != GattSessionStatus.Closed) return;
