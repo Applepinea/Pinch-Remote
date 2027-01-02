@@ -33,7 +33,12 @@ The PC program sits in the tray. Open its window to see whether the watch is con
 <tr>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="Main screen"><br>Main screen</td>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="Main screen, two keys"><br>Main screen, two keys</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-second.png" width="200" alt="Second page"><br>Second page</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-edit.png" width="200" alt="Editing the second page"><br>Editing the second page</td>
+</tr>
+<tr>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="Settings"><br>Settings</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-sensitivity.png" width="200" alt="Sensitivity"><br>Sensitivity</td>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="Crown functions"><br>Crown functions</td>
 </tr>
 </table>
@@ -43,11 +48,15 @@ The PC program sits in the tray. Open its window to see whether the watch is con
 | Pinch once | Left mouse button, unless you change it |
 | Pinch twice, quickly | Nothing until you pick a key |
 | Hold a key on the screen | The key stays down until you let go |
-| Swipe left to the second page | Up to six more keys to tap. The pencil at the top right edits them |
+| Tap a key on the screen | One press, for when pinching is awkward |
 | Turn your wrist | Mouse movement, or the left or right stick. Off by default |
 | Turn the crown | Scrolling, or sideways scrolling, zoom, volume, arrow keys, switching tabs |
 
 Apple's own double tap only works while the screen is lit, and it arrives more than a second late. So Pinch Remote detects pinches itself, from the accelerometer and gyroscope. Watches without double tap work too.
+
+**Second page.** Swipe left on the main screen. It holds up to six keys that you tap, from the keyboard, the mouse or the controller. Letters in a circle are controller buttons. The pencil at the top right lets you add, remove and change keys, and drag them into order. Pinches, the wrist and the crown keep working on this page.
+
+**Sensitivity.** Single pinch, double pinch, gyroscope and crown each have a slider in 设置 → 灵敏度 (Settings → Sensitivity).
 
 ## On the iPhone
 
@@ -58,7 +67,7 @@ Apple's own double tap only works while the screen is lit, and it arrives more t
 </tr>
 </table>
 
-The phone is only for installing and for settings. Change them here if the watch is too small for you; the two stay in sync.
+The phone is only for installing and for settings. Change them here if the watch is too small for you, including the keys of the second page; the two stay in sync.
 
 ## What you need
 
