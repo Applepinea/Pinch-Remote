@@ -19,14 +19,44 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet workload install macos
       - run: ls -d /Applications/Xcode*; xcodebuild -version; dotnet build desktop/Mac -c Release
-      - name: Package
+      - name: Sign
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        # Always the same certificate of our own, so that macOS takes a new version for the same app and
+        # keeps its permissions. Nobody vouches for it: the first start still has to be allowed.
+        # Without the secrets, as in a fork, it is signed without one.
         run: |
           set -euo pipefail
           mkdir -p out
           app=$(find desktop/Mac/bin/Release/net10.0-macos -maxdepth 1 -name '*.app')
           ditto "$app" "out/Pinch Remote.app"
-          codesign --force --deep --sign - "out/Pinch Remote.app"
+          identity=-
+          if [ -n "$CERTIFICATE" ]; then
+            keychain="$RUNNER_TEMP/sign.keychain-db"; pass=$(uuidgen)
+            trap 'security delete-keychain "$keychain"; rm -f "$RUNNER_TEMP/sign.p12"' EXIT
+            base64 -d <<< "$CERTIFICATE" > "$RUNNER_TEMP/sign.p12"
+            security create-keychain -p "$pass" "$keychain"
+            security unlock-keychain -p "$pass" "$keychain"
+            security import "$RUNNER_TEMP/sign.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$keychain" > /dev/null
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            identity=$(security find-identity -p codesigning "$keychain" | awk '/Pinch Remote/ {print $2; exit}')
+          fi
+          codesign --force --deep --timestamp=none --sign "$identity" "out/Pinch Remote.app"
           codesign --verify --deep --strict "out/Pinch Remote.app"
+          codesign -d -r- "out/Pinch Remote.app"
+          if [ -n "$CERTIFICATE" ]; then
+            # What macOS remembers a permission by must also fit the next version.
+            codesign -d -r- "out/Pinch Remote.app" 2>/dev/null | sed 's/^designated => //' > "$RUNNER_TEMP/requirement"
+            ditto "out/Pinch Remote.app" "$RUNNER_TEMP/next.app"
+            plutil -replace CFBundleVersion -string 99 "$RUNNER_TEMP/next.app/Contents/Info.plist"
+            codesign --force --deep --timestamp=none --sign "$identity" "$RUNNER_TEMP/next.app"
+            codesign --verify -R="$(cat "$RUNNER_TEMP/requirement")" "$RUNNER_TEMP/next.app" && echo "ok   the next version counts as the same app"
+          fi
+      - name: Package
+        run: |
+          set -euo pipefail
           lipo -info "out/Pinch Remote.app/Contents/MacOS/PinchRemote"
           plutil -p "out/Pinch Remote.app/Contents/Info.plist"
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q dmgbuild==1.6.7
