@@ -43,6 +43,7 @@ The PC program sits in the tray. Open its window to see whether the watch is con
 | Pinch once | Left mouse button, unless you change it |
 | Pinch twice, quickly | Nothing until you pick a key |
 | Hold a key on the screen | The key stays down until you let go |
+| Swipe left to the second page | Up to six more keys to tap. The pencil at the top right edits them |
 | Turn your wrist | Mouse movement, or the left or right stick. Off by default |
 | Turn the crown | Scrolling, or sideways scrolling, zoom, volume, arrow keys, switching tabs |
 
@@ -90,7 +91,7 @@ Open the program on the PC, then Pinch Remote on the watch. They pair by themsel
 
 - **The pointer goes the wrong way**: click 校准指针 (Calibrate pointer) at the top of the PC window and follow the dot for about half a minute.
 - **You want to pinch fast**: set the haptics (震动) to 清脆 (Crisp) and give only the single pinch a key. With a double pinch set, every pinch waits a moment to see whether a second one follows.
-- **Stray presses, or missed pinches**: adjust the sensitivity on the watch in 设置 → 捏合识别 (Settings → Pinch detection). Single and double have their own sliders. While typing or carrying things, click 暂停 (Pause) on the PC.
+- **Stray presses, or missed pinches**: adjust the sensitivity on the watch in 设置 → 灵敏度 (Settings → Sensitivity). Single and double have their own sliders. While typing or carrying things, click 暂停 (Pause) on the PC.
 - **Bluetooth won't connect**: turn on Wi‑Fi 备用 (Wi‑Fi backup) in the PC window's settings. Both must be on the same local network.
 
 ## Safety

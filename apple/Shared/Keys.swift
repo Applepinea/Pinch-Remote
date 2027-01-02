@@ -29,7 +29,7 @@ enum Keys {
             [Section(title: "字母", keys: (0x41...0x5A).map { ($0, String(UnicodeScalar(UInt8($0)))) }),
              Section(title: "数字", keys: (0x30...0x39).map { ($0, String(UnicodeScalar(UInt8($0)))) }),
              Section(title: "F 键", keys: (0x70...0x7B).map { ($0, "F\($0 - 0x6F)") }),
-             Section(title: "其他", keys: [(0x09, "Tab"), (0x12, "Alt"), (0x08, "Back"), (0x2E, "Del"),
+             Section(title: "其他", keys: [(0x09, "Tab"), (0x12, "Alt"), (0x08, "退格"), (0x2E, "Del"),
                                          (0x21, "PgUp"), (0x22, "PgDn"), (0x24, "Home"), (0x23, "End"), (0x2D, "Ins")]),
              Section(title: "媒体", keys: [(0xB3, "播放"), (0xB1, "上一曲"), (0xB0, "下一曲"),
                                          (0xAE, "音量−"), (0xAF, "音量+"), (0xAD, "静音")])]

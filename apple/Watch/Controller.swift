@@ -17,11 +17,13 @@ extension Haptic {
 /// main, motion on `queue`.
 final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDelegate {
     @Published var status = Link.Status.searching
-    /// The slot that fired last, for a moment, so the button can light up.
-    @Published var lit: Slot?
+    /// The key that fired last, for a moment, so the button can light up.
+    @Published var lit: Target?
     /// Held down on the screen right now.
-    private var touch: (slot: Slot, code: UInt16, beat: Timer)?
-    private var touchedAt = 0.0
+    private var touch: (code: UInt16, beat: Timer)?
+    private var finger = false
+    private var touchedAt = 0.0, heldAt = 0.0
+    private var gear = CrownGear()
     /// The wearer can stop the pointer for a while without going into the settings.
     @Published var gyroPaused = false { didSet { configure() } }
     @Published var settings = Settings.load() {
@@ -76,7 +78,8 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         // The simulator has no Bluetooth; screenshots ask for a state with `-demo ready`.
         if let demo = UserDefaults.standard.string(forKey: "demo") {
             status = demo == "searching" ? .searching : demo == "pairing" ? .pairing : .ready
-            if demo == "lit" { lit = .single }
+            if demo == "lit" { lit = .pinch(.single) }
+            settings.touchKeys = Array([0x102, 0x1B, 0xB3, 0x201, 0xAE, 0xAF].prefix(UserDefaults.standard.integer(forKey: "touch")))
             if demo == "gyro" || demo == "both" { settings.doubleKey = 0x0D }
             if demo == "gyro" { settings.gyro = .mouse }
             return
@@ -125,7 +128,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     func setDim(_ value: Bool) { queue.async { self.dim = value } }
 
-    /// Pinches count only on the main screen, not while a setting is being changed.
+    /// Input counts only on the main screen, not while a setting or the second page is being changed.
     func setMainScreen(_ value: Bool) {
         onMainScreen = value
         if !value { release() }
@@ -189,30 +192,37 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     // MARK: Actions
 
-    /// A finger on the key holds it down until it lifts.
-    func press(_ slot: Slot) {
-        let code = settings[slot]
-        guard touch == nil, code != 0, status == .ready else { return }
+    /// A finger landing on the screen or leaving it.
+    func finger(_ down: Bool) {
+        finger = down
         touchedAt = ProcessInfo.processInfo.systemUptime
-        queue.async { self.link.hold([code]) }
         deafen()
+    }
+
+    /// A finger that holds a key down does not turn the page.
+    var canSwipe: Bool { touch == nil && ProcessInfo.processInfo.systemUptime - heldAt > 0.2 }
+
+    /// A finger resting on the key holds it down until it lifts.
+    func press(_ target: Target) {
+        let code = settings[target]
+        guard touch == nil, code != 0, status == .ready else { return }
+        queue.async { self.link.hold([code]) }
         let beat = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.queue.async { self.link.hold([code]) }
         }
-        touch = (slot, code, beat)
+        touch = (code, beat)
         if let h = settings.haptic.type, !quiet { buzz(h) }
         fades += 1
-        lit = slot
+        lit = target
     }
 
     func release() {
         guard let touch else { return }
         touch.beat.invalidate()
         self.touch = nil
-        touchedAt = ProcessInfo.processInfo.systemUptime
+        heldAt = ProcessInfo.processInfo.systemUptime
         queue.async { self.link.hold([]) }
-        deafen()
         lit = nil
     }
 
@@ -224,17 +234,17 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     /// The button's own action also follows a touch, which has done its work already. It
     /// comes alone from the system double tap and from VoiceOver.
-    func activate(_ slot: Slot) {
-        if ProcessInfo.processInfo.systemUptime - touchedAt > 0.3 { fire(slot) }
+    func activate(_ target: Target) {
+        if !finger, ProcessInfo.processInfo.systemUptime - touchedAt > 0.3 { fire(target) }
     }
 
-    func fire(_ slot: Slot) {
-        let code = settings[slot]
+    func fire(_ target: Target) {
+        let code = settings[target]
         // No haptic means nothing was sent.
         guard code != 0, status == .ready, !quiet else { return }
         queue.async { self.link.tap(code) }
         if let h = settings.haptic.type { buzz(h) }
-        lit = slot
+        lit = target
         fades += 1
         let mine = fades
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if self.fades == mine { self.lit = nil } }
@@ -242,11 +252,11 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
 
     /// Crown notches; up is positive.
     func scroll(_ notches: Int) {
-        guard settings.crown != .off, notches != 0 else { return }
-        let delta = Int16(clamping: notches * (settings.crown == .reversed ? -120 : 120)), use = settings.crown.code
+        guard onMainScreen, settings.crown != .off, notches != 0 else { return }
+        let delta = Int16(clamping: gear.turn(notches, settings.crown, step: settings.crownStep)), use = settings.crown.code
         let now = ProcessInfo.processInfo.systemUptime
         queue.async {
-            self.link.scroll(delta, as: use)
+            if delta != 0 { self.link.scroll(delta, as: use) }
             // Every notch clicks.
             self.aim.expectShake(from: now, sure: now + 0.13, latest: now + 0.13)
             self.detector.ignore(from: now, to: now + 0.13)
@@ -299,7 +309,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
                    Int16(t.likeness * 100), Int16(max(-300, min(300, t.score)) * 100)])
         // Still recognised, so that it cannot turn into singles, but the system reports it.
         if found == .double && skipLitDouble && !dim { return }
-        DispatchQueue.main.async { if self.onMainScreen { self.fire(found == .single ? .single : .double) } }
+        DispatchQueue.main.async { if self.onMainScreen { self.fire(.pinch(found == .single ? .single : .double)) } }
     }
 
     /// A few samples at a time, as many as fit in 95 bytes with the envelope. The layout is in docs/PROTOCOL.md.

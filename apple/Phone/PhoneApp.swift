@@ -39,7 +39,10 @@ final class PhoneModel: ObservableObject {
         }
         sync.start(settings)
         #if targetEnvironment(simulator)
-        if UserDefaults.standard.string(forKey: "demo") == "both" { settings.doubleKey = 0x0D }
+        if UserDefaults.standard.string(forKey: "demo") == "both" {
+            settings.doubleKey = 0x0D
+            settings.touchKeys = [0x102, 0x1B, 0xB3, 0x201]
+        }
         #endif
     }
 
@@ -72,7 +75,7 @@ private enum AppIcon: String, CaseIterable {
 
 struct ConfigView: View {
     @EnvironmentObject private var model: PhoneModel
-    @State private var picking: Slot?
+    @State private var picking: Target?
     @State private var icon = AppIcon.current
 
     var body: some View {
@@ -84,10 +87,12 @@ struct ConfigView: View {
                 } footer: {
                     Text(model.watch)
                 }
+                touchKeys
                 Section {
                     choices("陀螺仪", $model.settings.gyro)
-                    if model.settings.gyro != .off { slider("速度", $model.settings.gyroStep) }
+                    if model.settings.gyro != .off { slider("陀螺仪灵敏度", $model.settings.gyroStep) }
                     choices("表冠", $model.settings.crown)
+                    if model.settings.crown != .off { slider("表冠灵敏度", $model.settings.crownStep) }
                 } footer: {
                     Text("转动手腕控制鼠标或摇杆，表冠可以滚动、缩放、调音量或按方向键。")
                 }
@@ -119,7 +124,7 @@ struct ConfigView: View {
             .scrollContentBackground(.hidden)
             .background(Look.back)
             .navigationTitle("Pinch Remote")
-            .navigationDestination(item: $picking) { KeyPicker(slot: $0) }
+            .navigationDestination(item: $picking) { KeyPicker(target: $0) }
         }
         .foregroundStyle(Look.ink)
         .tint(Look.accent)
@@ -135,9 +140,9 @@ struct ConfigView: View {
     private var pad: some View {
         VStack(spacing: 10) {
             ForEach(Slot.allCases, id: \.self) { slot in
-                Button { picking = slot } label: {
+                Button { picking = .pinch(slot) } label: {
                     VStack(spacing: 2) {
-                        Text(Keys.name(model.settings[slot])).font(.system(size: 36, weight: .semibold, design: .rounded))
+                        Keys.label(model.settings[slot]).font(.system(size: 36, weight: .semibold, design: .rounded))
                         Text(slot.rawValue).font(.subheadline).opacity(0.75)
                     }
                     .frame(maxWidth: .infinity, minHeight: 112)
@@ -146,7 +151,34 @@ struct ConfigView: View {
                     .opacity(model.settings.uses(slot) && model.settings[slot] != 0 ? 1 : 0.45)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(slot.rawValue)，\(Keys.spoken(model.settings[slot]))")
             }
+        }
+    }
+
+    /// The watch's second page.
+    private var touchKeys: some View {
+        let keys = model.settings.touchKeys
+        return Section {
+            ForEach(keys.indices, id: \.self) { i in
+                Button { picking = .touch(i) } label: {
+                    HStack {
+                        Keys.label(keys[i])
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.35)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Keys.spoken(keys[i]))
+            }
+            .onMove { model.settings.touchKeys.move(fromOffsets: $0, toOffset: $1) }
+            .onDelete { model.settings.touchKeys.remove(atOffsets: $0) }
+            if keys.count < Settings.maxTouchKeys { Button("添加按键") { picking = .touch(keys.count) } }
+        } header: {
+            Text("手表第二页")
+        } footer: {
+            Text("只用手指点的按键，最多 \(Settings.maxTouchKeys) 个。按住拖动换位置，向左滑删除。")
         }
     }
 
@@ -167,7 +199,7 @@ struct ConfigView: View {
 struct KeyPicker: View {
     @EnvironmentObject private var model: PhoneModel
     @Environment(\.dismiss) private var dismiss
-    let slot: Slot
+    let target: Target
     @State private var group = Keys.Group.keyboard
 
     var body: some View {
@@ -177,13 +209,18 @@ struct KeyPicker: View {
                     .pickerStyle(.segmented)
                 keys("常用", Keys.common(group))
                 ForEach(Keys.more(group), id: \.title) { keys($0.title, $0.keys) }
-                Button("不使用") { choose(0) }.frame(maxWidth: .infinity)
+                if case .pinch = target { Button("不使用") { choose(0) }.frame(maxWidth: .infinity) }
             }
             .padding()
         }
         .background(Look.back)
-        .navigationTitle(slot.rawValue)
-        .onAppear { group = Keys.group(model.settings[slot]) ?? .keyboard }
+        .navigationTitle(title)
+        .onAppear { group = Keys.group(model.settings[target]) ?? .keyboard }
+    }
+
+    private var title: String {
+        if case .pinch(let s) = target { return s.rawValue }
+        return model.settings[target] == 0 ? "添加按键" : "换按键"
     }
 
     private func keys(_ title: String, _ list: [(code: UInt16, name: String)]) -> some View {
@@ -191,21 +228,22 @@ struct KeyPicker: View {
             Text(title).font(.footnote).opacity(0.7)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
                 ForEach(list, id: \.code) { key in
-                    let chosen = key.code == model.settings[slot]
+                    let chosen = key.code == model.settings[target]
                     Button { choose(key.code) } label: {
-                        Text(key.name).lineLimit(1).minimumScaleFactor(0.6)
+                        Keys.label(key.code).lineLimit(1).minimumScaleFactor(0.6)
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .foregroundStyle(chosen ? Palette.paper : Look.ink)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chosen ? Palette.purple : Look.card))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Keys.spoken(key.code))
                 }
             }
         }
     }
 
     private func choose(_ code: UInt16) {
-        model.settings[slot] = code
+        model.settings[target] = code
         dismiss()
     }
 }
