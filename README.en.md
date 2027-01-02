@@ -114,7 +114,7 @@ It stays in the tray. If your desktop has no tray, run it again to open the wind
 
 It was tested only on a Mac without Bluetooth, not with a real watch yet. Please report problems in [Issues](https://github.com/Applepinea/Pinch-Remote/issues).
 
-1. Download `PinchRemote-mac.zip` from the [releases page](https://github.com/Applepinea/Pinch-Remote/releases/latest), unpack it and drag Pinch Remote into Applications.
+1. Download `PinchRemote-mac.dmg` from the [releases page](https://github.com/Applepinea/Pinch-Remote/releases/latest), open it and drag Pinch Remote into the Applications folder.
 2. It is not signed, so macOS blocks it the first time. Click Open Anyway in System Settings → Privacy & Security.
 3. Allow Bluetooth when asked, then turn on Pinch Remote in System Settings → Privacy & Security → Accessibility so that it can press keys. You may have to allow it again after an update.
 

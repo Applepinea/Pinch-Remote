@@ -114,7 +114,7 @@
 
 只在没有蓝牙的 Mac 上测过，还没用真手表试过。遇到问题请到 [Issues](https://github.com/Applepinea/Pinch-Remote/issues) 里说。
 
-1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote-mac.zip`，解压后把 Pinch Remote 拖进“应用程序”。
+1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote-mac.dmg`，打开后把 Pinch Remote 拖进“应用程序”文件夹。
 2. 程序没有签名，第一次打开会被拦下。到 系统设置 → 隐私与安全性 里点“仍要打开”。
 3. 按提示允许使用蓝牙，再到 系统设置 → 隐私与安全性 → 辅助功能 里打开 Pinch Remote，它才能按键。更新版本后可能要重新允许。
 
