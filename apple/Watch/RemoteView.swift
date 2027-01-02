@@ -214,8 +214,14 @@ private struct EditPage: View {
     let pick: (Int) -> Void
     /// The keys' old places in their new order, while one is being dragged.
     @State private var order: [Int] = []
-    @State private var held: (key: Int, grab: CGSize, at: CGPoint)?
+    @State private var held: Held?
     @GestureState private var dragging = false
+
+    private struct Held {
+        let key: Int, grab: CGSize
+        var at: CGPoint
+        var centre: CGPoint { CGPoint(x: at.x - grab.width, y: at.y - grab.height) }
+    }
 
     var body: some View {
         let keys = controller.settings.touchKeys
@@ -225,7 +231,7 @@ private struct EditPage: View {
             let frames = TouchLayout.frames(count, in: g.size, gap: 7)
             ForEach(order, id: \.self) { key in
                 let r = frames[order.firstIndex(of: key) ?? 0], up = held?.key == key
-                let c = up ? CGPoint(x: held!.at.x - held!.grab.width, y: held!.at.y - held!.grab.height) : CGPoint(x: r.midX, y: r.midY)
+                let c = up ? held!.centre : CGPoint(x: r.midX, y: r.midY)
                 TouchName(code: keys[key], count: count)
                     .foregroundStyle(up ? Palette.night : Palette.paper)
                     .frame(width: r.width, height: r.height)
@@ -275,7 +281,7 @@ private struct EditPage: View {
                 if held == nil {
                     order = now
                     let r = frames[now.firstIndex(of: key) ?? 0]
-                    held = (key, CGSize(width: v.startLocation.x - r.midX, height: v.startLocation.y - r.midY), v.location)
+                    held = Held(key: key, grab: CGSize(width: v.startLocation.x - r.midX, height: v.startLocation.y - r.midY), at: v.location)
                 }
                 guard held?.key == key else { return }
                 held?.at = v.location

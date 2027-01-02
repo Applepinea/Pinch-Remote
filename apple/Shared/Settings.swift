@@ -132,18 +132,21 @@ struct CrownGear {
 /// pairs, and an odd one at the end takes the whole row.
 enum TouchLayout {
     static func rows(_ count: Int) -> [[Int]] {
-        count <= 3 ? (0..<count).map { [$0] }
-            : stride(from: 0, to: count, by: 2).map { Array($0..<min($0 + 2, count)) }
+        let across = count <= 3 ? 1 : 2
+        var rows: [[Int]] = []
+        for first in stride(from: 0, to: count, by: across) { rows.append(Array(first..<min(first + across, count))) }
+        return rows
     }
 
     static func frames(_ count: Int, in size: CGSize, gap: CGFloat) -> [CGRect] {
-        let rows = rows(count), h = (size.height - gap * CGFloat(rows.count - 1)) / CGFloat(max(1, rows.count))
-        return rows.enumerated().flatMap { r, row in
-            row.indices.map { c in
-                let w = (size.width - gap * CGFloat(row.count - 1)) / CGFloat(row.count)
-                return CGRect(x: CGFloat(c) * (w + gap), y: CGFloat(r) * (h + gap), width: max(0, w), height: max(0, h))
-            }
+        let rows = rows(count)
+        func share(_ length: CGFloat, _ n: Int) -> CGFloat { max(0, (length - gap * CGFloat(n - 1)) / CGFloat(n)) }
+        var frames: [CGRect] = []
+        for (r, row) in rows.enumerated() {
+            let w = share(size.width, row.count), h = share(size.height, rows.count)
+            for c in row.indices { frames.append(CGRect(x: CGFloat(c) * (w + gap), y: CGFloat(r) * (h + gap), width: w, height: h)) }
         }
+        return frames
     }
 }
 
