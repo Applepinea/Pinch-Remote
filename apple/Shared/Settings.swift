@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 enum Slot: String, CaseIterable, Hashable { case single = "捏一下", double = "捏两下" }
