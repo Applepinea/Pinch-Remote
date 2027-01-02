@@ -14,7 +14,8 @@ public static class Protocol
     public static readonly Guid Command = new("7A1E1004-5B1C-4E0B-9C43-2D7E5A90C1F0");
 
     public const int NonceSize = 16, IdSize = 8, KeySize = 32, TagSize = 16, PublicKeySize = 64, HeaderSize = 5;
-    public const int MaxHeld = 4;
+    /// Ctrl, Shift, Alt, Win and a key.
+    public const int MaxHeld = 5;
 
     public static byte[] Join(params byte[][] parts) => parts.SelectMany(p => p).ToArray();
     static byte[] Label(string s) => Encoding.ASCII.GetBytes(s);
@@ -102,7 +103,7 @@ public enum FrameType : byte
 {
     /// Every key the watch wants held right now. Repeated as a heartbeat.
     State = 1,
-    /// Press and release one key.
+    /// Press and release one key, listed after the keys held down with it.
     Tap = 2,
     /// The current mapping uses gamepad buttons, so plug the virtual pad in before it is needed.
     Pad = 3,
@@ -133,6 +134,7 @@ public static class KeyCodes
     public const ushort WheelUp = 0x0106, WheelDown = 0x0107;
 
     public static bool IsMouse(ushort k) => k is >= 0x0101 and <= WheelDown;
+    public static bool IsModifier(ushort k) => k is 0x10 or 0x11 or 0x12 or 0x5B;
     public static bool IsPad(ushort k) => k is >= 0x0201 and <= 0x0210;
 
     static readonly string[] Mouse = ["左键", "右键", "中键", "侧键 1", "侧键 2", "滚轮上", "滚轮下"];
@@ -142,7 +144,7 @@ public static class KeyCodes
         [0x08] = "Backspace", [0x09] = "Tab", [0x0D] = "Enter", [0x10] = "Shift", [0x11] = "Ctrl", [0x12] = "Alt", [0x1B] = "Esc",
         [0x20] = "Space", [0x21] = "PageUp", [0x22] = "PageDown", [0x23] = "End", [0x24] = "Home", [0x25] = "←", [0x26] = "↑",
         [0x27] = "→", [0x28] = "↓", [0x2D] = "Insert", [0x2E] = "Delete", [0xAD] = "静音", [0xAE] = "音量减", [0xAF] = "音量加",
-        [0xB0] = "下一曲", [0xB1] = "上一曲", [0xB2] = "停止", [0xB3] = "播放",
+        [0x5B] = "Win", [0xB0] = "下一曲", [0xB1] = "上一曲", [0xB2] = "停止", [0xB3] = "播放",
     };
 
     public static string Name(ushort k) =>
@@ -158,8 +160,11 @@ public static class KeyCodes
         : k is >= 0x70 and <= 0x7B ? $"F{k - 0x6F}"
         : ((char)k).ToString();
 
+    public static string Name(IEnumerable<ushort> keys) => string.Join(" + ", keys.Select(Name));
+    public static string Brief(IEnumerable<ushort> keys) => string.Join(" + ", keys.Select(Brief));
+
     public static bool IsValid(ushort k) => IsMouse(k) || IsPad(k) || k is 0x08 or 0x09 or 0x0D or 0x10 or 0x11 or 0x12 or 0x1B
-        or (>= 0x20 and <= 0x28) or 0x2D or 0x2E or (>= 0x30 and <= 0x39) or (>= 0x41 and <= 0x5A)
+        or (>= 0x20 and <= 0x28) or 0x2D or 0x2E or (>= 0x30 and <= 0x39) or (>= 0x41 and <= 0x5B)
         or (>= 0x70 and <= 0x7B) or (>= 0xAD and <= 0xB3);
 }
 

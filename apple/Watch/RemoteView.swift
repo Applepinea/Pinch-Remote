@@ -260,6 +260,8 @@ private struct EditPage: View {
     private func tile(_ key: Int, code: UInt16, count: Int, in r: CGRect) -> some View {
         let up = held?.key == key
         return TouchName(code: code, count: count)
+            // Clear of the minus.
+            .padding(.horizontal, 10)
             .foregroundStyle(up ? Palette.night : Palette.paper)
             .frame(width: r.width, height: r.height)
             .background(RoundedRectangle(cornerRadius: touchRadius(r), style: .continuous).fill(up ? Palette.lavender : Palette.slate))

@@ -50,7 +50,7 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
             if (paused) return;
             var now = lastState = nowMs();
             if (!held.SetEquals(want)) PlayAll();
-            foreach (var k in held.Except(want).ToArray())
+            foreach (var k in KeysFirst(held.Except(want)))
             {
                 held.Remove(k);
                 // Down and up can arrive together; programs need to see the key down.
@@ -65,16 +65,26 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
         }
     }
 
-    public void Tap(ushort key)
+    /// One key, after those held down with it.
+    public void Tap(params ushort[] combo)
     {
         lock (gate)
         {
-            if (paused || held.Contains(key) || taps.ContainsKey(key)) return;
+            if (paused || combo.Length == 0 || held.Contains(combo[^1]) || taps.ContainsKey(combo[^1])) return;
             PlayAll();
-            taps[key] = nowMs() + TapMs;
-            DownKey(key);
+            var until = nowMs() + TapMs;
+            foreach (var k in combo)
+            {
+                if (held.Contains(k)) continue;
+                var up = !taps.ContainsKey(k);
+                taps[k] = until;
+                if (up) DownKey(k);
+            }
         }
     }
+
+    /// Ctrl, Shift, Alt and Win are let go last, or the key would count once more without them.
+    static ushort[] KeysFirst(IEnumerable<ushort> keys) => [.. keys.OrderBy(KeyCodes.IsModifier)];
 
     /// Calibration: screen movement is this 2x2 matrix, row by row, times hand movement.
     public double[] Map { get { lock (gate) return map; } set { lock (gate) map = value; } }
@@ -178,10 +188,9 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
                 moveDue += moves.Count > Backlog ? MoveMs / 2 : MoveMs;
             }
             Flush();
-            foreach (var (k, until) in taps.ToArray())
-                if (now >= until) { taps.Remove(k); Up(k); }
+            foreach (var k in KeysFirst(taps.Where(t => now >= t.Value).Select(t => t.Key))) { taps.Remove(k); Up(k); }
             if (held.Count > 0 && now - lastState > LeaseMs)
-                foreach (var k in held.ToArray()) { held.Remove(k); Up(k); }
+                foreach (var k in KeysFirst(held)) { held.Remove(k); Up(k); }
             if (now - lastStick > LeaseMs) Center();
         }
     }
@@ -190,7 +199,7 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
 
     void ReleaseLocked()
     {
-        var all = Snapshot();
+        var all = KeysFirst(Snapshot());
         held.Clear();
         taps.Clear();
         moves.Clear();

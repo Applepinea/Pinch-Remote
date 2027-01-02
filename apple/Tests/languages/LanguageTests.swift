@@ -35,11 +35,15 @@ final class LanguageTests: XCTestCase {
     }
 
     func testEveryLanguage() throws {
-        for (language, crown, click, add) in [("en", "Crown", "Left click", "Add a key"), ("ja", "Digital Crown", "左クリック", "キーを追加"), ("zh-Hant", "錶冠", "左鍵", "新增按鍵")] {
+        for (language, crown, click, add, more, copy) in [
+            ("en", "Crown", "Left click", "Add a key", "Show more", "Copy"),
+            ("ja", "Digital Crown", "左クリック", "キーを追加", "もっと見る", "コピー"),
+            ("zh-Hant", "錶冠", "左鍵", "新增按鍵", "顯示更多", "複製"),
+        ] {
             #if os(watchOS)
             for demo in ["pairing", "searching", "gyro"] { open(language, ["-demo", demo]); try look(language, "main-\(demo)") }
-            for (name, touch, more) in [("second-0", "0", []), ("second-6", "6", []), ("edit-3", "3", ["-edit", "YES"])] as [(String, String, [String])] {
-                open(language, ["-demo", "ready", "-second", "YES", "-touch", touch] + more)
+            for (name, touch, extra) in [("second-0", "0", []), ("second-6", "6", []), ("edit-3", "3", ["-edit", "YES"])] as [(String, String, [String])] {
+                open(language, ["-demo", "ready", "-second", "YES", "-touch", touch] + extra)
                 try look(language, name)
             }
             for page in ["settings", "sensitivity", "slot", "keyboard", "gamepad", "gyro", "crown", "pinch", "haptic", "pair", "add"] {
@@ -47,8 +51,14 @@ final class LanguageTests: XCTestCase {
                 try look(language, page, expect: page == "crown" ? crown : nil)
                 // A list only has what is on the screen.
                 if ["settings", "sensitivity", "gyro"].contains(page) {
-                    for _ in 0..<2 { app.swipeUp() }
-                    try look(language, "\(page)-end")
+                    for i in 1...3 { app.swipeUp(); try look(language, "\(page)-\(i)") }
+                }
+                // The ready combinations come after "show more", below the common keys.
+                if page == "keyboard" {
+                    let button = app.buttons[more].firstMatch
+                    for _ in 0..<6 where !button.isHittable { app.swipeUp(velocity: .slow) }
+                    button.tap()
+                    for i in 1...2 { app.swipeUp(velocity: .slow); try look(language, "combinations-\(i)", expect: i == 1 ? copy : nil) }
                 }
             }
             #else
@@ -62,7 +72,7 @@ final class LanguageTests: XCTestCase {
             open(language)
             app.buttons[add].firstMatch.tap()
             sleep(2)
-            try look(language, "add", expect: add)
+            try look(language, "add", expect: copy)
             #endif
         }
     }

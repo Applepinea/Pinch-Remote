@@ -19,6 +19,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     @Published var status = Link.Status.searching
     /// The key that fired last, for a moment, so the button can light up.
     @Published var lit: Target?
+    /// Touches do nothing: the screen is dimmed, or has only just lit up.
+    @Published private(set) var locked = false
+    private var dimmed = false, unlocks = 0
     /// Held down on the screen right now.
     private var touch: (code: UInt16, beat: Timer)?
     private var finger = false
@@ -79,7 +82,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         if let demo = UserDefaults.standard.string(forKey: "demo") {
             status = demo == "searching" ? .searching : demo == "pairing" ? .pairing : .ready
             if demo == "lit" { lit = .pinch(.single) }
-            settings.touchKeys = Array([0x102, 0x1B, 0xB3, 0x201, 0xAE, 0xAF].prefix(UserDefaults.standard.integer(forKey: "touch")))
+            settings.touchKeys = Array([0x102, 0x1B, 0xB3, 0x201, 0xAE, 0x3053].prefix(UserDefaults.standard.integer(forKey: "touch")))
             if demo == "gyro" || demo == "both" { settings.doubleKey = 0x0D }
             if demo == "gyro" { settings.gyro = .mouse }
             return
@@ -126,7 +129,27 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         update()
     }
 
-    func setDim(_ value: Bool) { queue.async { self.dim = value } }
+    func setDim(_ value: Bool) {
+        queue.async { self.dim = value }
+        dimmed = value
+        updateLock()
+    }
+
+    private func updateLock() {
+        unlocks += 1
+        if !settings.touchLock { locked = false }
+        else if dimmed {
+            // A key that a finger already holds stays down until the finger lifts.
+            if !finger { locked = true }
+        } else if locked {
+            // The touch that lit the screen must not press anything either.
+            let mine = unlocks
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if self.unlocks == mine { self.locked = false } }
+        }
+    }
+
+    /// A touch that does nothing still knocks the watch like a pinch.
+    func knock() { deafen() }
 
     /// Input counts only on the main screen, not while a setting or the second page is being changed.
     func setMainScreen(_ value: Bool) {
@@ -163,6 +186,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private func settingsChanged(from old: Settings) {
         settings.save()
         if settings.gyro != old.gyro { gyroPaused = false }
+        if settings.touchLock != old.touchLock { updateLock() }
         configure()
     }
 
@@ -197,6 +221,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         finger = down
         touchedAt = ProcessInfo.processInfo.systemUptime
         deafen()
+        if !down, dimmed { updateLock() }
     }
 
     /// A finger that holds a key down does not turn the page.
@@ -206,10 +231,10 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     func press(_ target: Target) {
         let code = settings[target]
         guard touch == nil, code != 0, status == .ready else { return }
-        queue.async { self.link.hold([code]) }
+        queue.async { self.link.hold(Keys.parts(code)) }
         let beat = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             guard let self else { return }
-            self.queue.async { self.link.hold([code]) }
+            self.queue.async { self.link.hold(Keys.parts(code)) }
         }
         touch = (code, beat)
         if let h = settings.haptic.type, !quiet { buzz(h) }
@@ -242,7 +267,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         let code = settings[target]
         // No haptic means nothing was sent.
         guard code != 0, status == .ready, !quiet else { return }
-        queue.async { self.link.tap(code) }
+        queue.async { self.link.tap(Keys.parts(code)) }
         if let h = settings.haptic.type { buzz(h) }
         lit = target
         fades += 1

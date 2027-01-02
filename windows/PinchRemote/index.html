@@ -176,7 +176,7 @@ function show(n){
   :none?[tr('还没有配对手表'),tr('点右上角“配对手表”，再打开手表上的 App')]
   :[s.radio,tr('在手表上打开 Pinch Remote，会自动连上')];
  for(const[i,t]of[['hint1',a],['hint2',b]])if($(i).textContent!==t){text(i,t);fit($(i),610)}
- if(was){if(s.taps>was.taps){flash(s.last,220);note(s.name,s.taps-was.taps)}
+ if(was){if(s.taps>was.taps){for(const k of s.combo)flash(k,220);note(s.name,s.taps-was.taps)}
   if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?tr('滚轮向上'):tr('滚轮向下'),Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}
   if(s.turns>was.turns){note(s.turn,s.turns-was.turns);roll=now+180;setTimeout(paint,190);if(s.last>=0xAE&&s.last<=0xAF||s.last>=37&&s.last<=40)if(s.turn===s.name)flash(s.last,180)}}
  $('stage').classList.toggle('off',!s.watch);

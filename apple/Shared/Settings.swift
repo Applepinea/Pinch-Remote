@@ -57,6 +57,8 @@ struct Settings: Codable, Equatable {
     var gyroStep = 0
     var crown = Crown.wheel
     var crownStep = 0
+    /// While the screen is dimmed a touch only lights it up. Pinches, the crown and the wrist go on.
+    var touchLock = true
     /// When it was last edited, seconds since 1970; 0 is never.
     var edited = 0.0
 

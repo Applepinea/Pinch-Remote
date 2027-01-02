@@ -109,6 +109,11 @@ struct ConfigView: View {
                 }
                 Section { choices("震动", $model.settings.haptic) }
                 Section {
+                    Toggle("熄屏防误触", isOn: $model.settings.touchLock)
+                } footer: {
+                    Text("手表熄屏时，第一下只点亮屏幕，不按键。捏合、表冠和转手腕照常。")
+                }
+                Section {
                     Picker("图标", selection: $icon) { ForEach(AppIcon.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) } }
                 } footer: {
                     Text("自动：跟随主屏幕的图标外观。")
@@ -121,6 +126,7 @@ struct ConfigView: View {
             .background(Look.back)
             #if targetEnvironment(simulator)
             .task {
+                if UserDefaults.standard.bool(forKey: "pick") { picking = .touch(0) }
                 guard UserDefaults.standard.bool(forKey: "end") else { return }
                 try? await Task.sleep(for: .seconds(2))
                 scroll.scrollTo("about", anchor: .bottom)
@@ -229,21 +235,30 @@ struct KeyPicker: View {
     @Environment(\.dismiss) private var dismiss
     let target: Target
     @State private var group = Keys.Group.keyboard
+    /// Held down together with the key.
+    @State private var held: UInt16 = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Picker("类型", selection: $group) { ForEach(Keys.Group.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented)
+                if group != .gamepad {
+                    grid("组合键：同时按住", Keys.modifiers.map { ($0.bit, $0.name) }, { held & $0 != 0 }) { hold($0) }
+                }
+                if group == .keyboard { combos }
                 keys("常用", Keys.common(group))
                 ForEach(Keys.more(group), id: \.title) { keys($0.title, $0.keys) }
-                if case .pinch = target { Button("不使用") { choose(0) }.frame(maxWidth: .infinity) }
+                if case .pinch = target { Button("不使用") { finish(0) }.frame(maxWidth: .infinity) }
             }
             .padding()
         }
         .background(Look.back)
         .navigationTitle(title)
-        .onAppear { group = Keys.group(model.settings[target]) ?? .keyboard }
+        .onAppear {
+            group = Keys.group(model.settings[target]) ?? .keyboard
+            held = Keys.held(model.settings[target])
+        }
     }
 
     private var title: String {
@@ -252,25 +267,59 @@ struct KeyPicker: View {
     }
 
     private func keys(_ title: String, _ list: [(code: UInt16, name: String)]) -> some View {
+        grid(title, list, { $0 == Keys.base(model.settings[target]) }) { finish(Keys.combine(held, $0)) }
+    }
+
+    private var combos: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L(title)).font(.footnote).opacity(0.7)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
-                ForEach(list, id: \.code) { key in
-                    let chosen = key.code == model.settings[target]
-                    Button { choose(key.code) } label: {
-                        Keys.label(key.code).lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(chosen ? Palette.paper : Look.ink)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chosen ? Palette.purple : Look.card))
+            Text("常用组合").font(.footnote).opacity(0.7)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                ForEach(Keys.combos, id: \.code) { c in
+                    let chosen = c.code == model.settings[target]
+                    Button { finish(c.code) } label: {
+                        VStack(spacing: 1) {
+                            Text(L(c.name))
+                            Text(Keys.name(c.code)).font(.caption).opacity(0.7)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .foregroundStyle(chosen ? Palette.paper : Look.ink)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chosen ? Palette.purple : Look.card))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Keys.spoken(key.code))
                 }
             }
         }
     }
 
-    private func choose(_ code: UInt16) {
+    private func grid(_ title: String, _ list: [(code: UInt16, name: String)], _ isChosen: @escaping (UInt16) -> Bool,
+                      _ pick: @escaping (UInt16) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L(title)).font(.footnote).opacity(0.7)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
+                ForEach(list, id: \.code) { key in
+                    let chosen = isChosen(key.code)
+                    Button { pick(key.code) } label: {
+                        (Keys.base(key.code) == 0 ? Text(key.name) : Keys.label(key.code)).lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(chosen ? Palette.paper : Look.ink)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chosen ? Palette.purple : Look.card))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Keys.base(key.code) == 0 ? key.name : Keys.spoken(key.code))
+                }
+            }
+        }
+    }
+
+    /// A chosen key changes at once.
+    private func hold(_ bit: UInt16) {
+        held ^= bit
+        let now = model.settings[target]
+        if now != 0 { model.settings[target] = Keys.combine(held, now) }
+    }
+
+    private func finish(_ code: UInt16) {
         model.settings[target] = code
         dismiss()
     }

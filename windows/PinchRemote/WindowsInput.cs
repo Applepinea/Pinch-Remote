@@ -46,7 +46,7 @@ static class WindowsInput
             Send(new() { Type = 0, MouseFlags = down ? flag : flag << 1, MouseData = data });
             return;
         }
-        var extended = key is (>= 0x21 and <= 0x28) or 0x2D or 0x2E or >= 0xAD;
+        var extended = key is (>= 0x21 and <= 0x28) or 0x2D or 0x2E or 0x5B or >= 0xAD;
         Send(new()
         {
             Type = 1,

@@ -9,6 +9,32 @@ enum Keys {
 
     struct Section { let title: String; let keys: [(code: UInt16, name: String)] }
 
+    /// Held down together with a key. They sit in the top four bits, which no key code uses.
+    static let modifiers: [(bit: UInt16, code: UInt16, name: String)] =
+        [(0x1000, 0x11, "Ctrl"), (0x2000, 0x10, "Shift"), (0x4000, 0x12, "Alt"), (0x8000, 0x5B, "Win")]
+    static func base(_ code: UInt16) -> UInt16 { code & 0x0FFF }
+    static func held(_ code: UInt16) -> UInt16 { code & 0xF000 }
+
+    /// The gamepad has no modifiers, and no key is held down with itself.
+    static func combine(_ held: UInt16, _ key: UInt16) -> UInt16 {
+        let key = base(key)
+        guard key != 0, group(key) != .gamepad else { return key }
+        var held = held & 0xF000
+        for m in modifiers where m.code == key { held &= ~m.bit }
+        return held | key
+    }
+
+    /// What the PC presses, in this order.
+    static func parts(_ code: UInt16) -> [UInt16] {
+        modifiers.filter { code & $0.bit != 0 }.map(\.code) + [base(code)]
+    }
+
+    /// Ready to pick, so that they need not be put together on the watch. The names are shown through `L`.
+    static let combos: [(code: UInt16, name: String)] = [
+        (0x1043, "复制"), (0x1056, "粘贴"), (0x105A, "撤销"), (0x1053, "保存"), (0x4009, "切换窗口"),
+        (0x8044, "显示桌面"), (0xA053, "截图"), (0x4073, "关闭窗口"),
+    ]
+
     /// Shown as soon as the group is opened.
     static func common(_ group: Group) -> [(code: UInt16, name: String)] {
         switch group {
@@ -30,7 +56,7 @@ enum Keys {
             [Section(title: "字母", keys: (0x41...0x5A).map { ($0, String(UnicodeScalar(UInt8($0)))) }),
              Section(title: "数字", keys: (0x30...0x39).map { ($0, String(UnicodeScalar(UInt8($0)))) }),
              Section(title: "F 键", keys: (0x70...0x7B).map { ($0, "F\($0 - 0x6F)") }),
-             Section(title: "其他", keys: [(0x09, "Tab"), (0x12, "Alt"), (0x08, L("退格")), (0x2E, "Del"),
+             Section(title: "其他", keys: [(0x09, "Tab"), (0x12, "Alt"), (0x5B, "Win"), (0x08, L("退格")), (0x2E, "Del"),
                                          (0x21, "PgUp"), (0x22, "PgDn"), (0x24, "Home"), (0x23, "End"), (0x2D, "Ins")]),
              Section(title: "媒体", keys: [(0xB3, L("播放")), (0xB1, L("上一曲")), (0xB0, L("下一曲")),
                                          (0xAE, L("音量−")), (0xAF, L("音量+")), (0xAD, L("静音"))])]
@@ -44,7 +70,7 @@ enum Keys {
     }
 
     static func group(_ code: UInt16) -> Group? {
-        switch code {
+        switch base(code) {
         case 0: nil
         case 0x201...: .gamepad
         case 0x101...: .mouse
@@ -52,8 +78,14 @@ enum Keys {
         }
     }
 
+    /// "Ctrl+Shift+"
+    static func prefix(_ code: UInt16) -> String {
+        modifiers.filter { code & $0.bit != 0 }.map { $0.name + "+" }.joined()
+    }
+
     static func name(_ code: UInt16) -> String {
         guard let group = group(code) else { return L("无") }
-        return (common(group) + more(group).flatMap(\.keys)).first { $0.code == code }?.name ?? "?"
+        let key = (common(group) + more(group).flatMap(\.keys)).first { $0.code == base(code) }?.name ?? "?"
+        return prefix(code) + key
     }
 }
