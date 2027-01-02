@@ -565,4 +565,35 @@ public class CoreTests
         };
         Assert.Equal(File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "vectors.txt")), lines);
     }
+
+    [Fact] public void Another_computer_gets_its_own_shortcuts()
+    {
+        var keys = new Keys();
+        var engine = new InputEngine(keys, () => now) { ZoomKeys = ([0x5B, 0xBB], [0x5B, 0xBD]) };
+        var server = new LinkServer(engine, new Store(), () => now)
+        {
+            Translate = k => [.. k.Select(x => x == 0x11 ? (ushort)0x5B : x)],
+        };
+        var w = new Watch(server);
+        server.OpenPairing();
+        Assert.True(w.Pair());
+        w.Hello();
+        ushort[] shown = [];
+        var times = 0;
+        server.Tapped += k => { shown = k; times++; };
+        w.Send(FrameType.Tap, 0x11, 0x43);
+        Assert.Equal([0x5B, 0x43], shown);
+        Assert.Equal(["5B+", "43+"], keys.Log);
+        now += 100; engine.Tick();
+        keys.Log.Clear();
+        // Repeating what is held is not a new press.
+        w.Send(FrameType.State, 0x11); w.Send(FrameType.State, 0x11);
+        Assert.Equal(["5B+"], keys.Log);
+        Assert.Equal(2, times);
+        w.Send(FrameType.State);
+        now += 100; engine.Tick();
+        keys.Log.Clear();
+        engine.Crown(CrownUse.Zoom, -240);
+        Assert.Equal(["5B+", "BD+", "BD-", "5B-", "5B+", "BD+", "BD-", "5B-"], keys.Log);
+    }
 }

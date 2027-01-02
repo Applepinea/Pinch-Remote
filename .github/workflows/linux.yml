@@ -1,0 +1,49 @@
+name: Linux app
+on:
+  push:
+    paths: ["desktop/Linux/**", "desktop/Linux.Check/**", "desktop/Common/**", "desktop/Directory.Build.props", "windows/PinchRemote/**", "windows/PinchRemote.Core/**", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: |
+          set -euo pipefail
+          for arch in x64 arm64; do
+            dotnet publish desktop/Linux -c Release -r linux-$arch --self-contained -p:PublishSingleFile=true \
+              -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out/$arch
+            # An archive keeps the file executable; a plain download does not.
+            tar -C out/$arch -czf out/PinchRemote-linux-$arch.tar.gz PinchRemote
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinchRemote-linux
+          path: out/*.tar.gz
+          if-no-files-found: error
+      - name: Run it against a pretend watch
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bluez bluez-test-tools
+          if ! sudo modprobe -a hci_vhci uinput; then
+            echo "::warning::This runner has no virtual Bluetooth adapter, so the program was only built."
+            exit 0
+          fi
+          sudo btvirt -l2 > /dev/null 2>&1 &
+          sleep 2
+          sudo systemctl restart bluetooth
+          dotnet build desktop/Linux.Check -c Release -o out/check
+          sudo env "DOTNET_ROOT=$DOTNET_ROOT" out/check/check out/x64/PinchRemote

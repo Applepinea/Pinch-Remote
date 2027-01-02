@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace PinchRemote.Core;
 
-/// Texts people see, in the language of their Windows. The Chinese text in the code is also the
+/// Texts people see, in the language of their computer. The Chinese text in the code is also the
 /// key into strings.json. Nothing stored, sent or compared may go through here.
 public static class Lang
 {
@@ -56,6 +56,16 @@ public static class Lang
         var list = new char[size];
         return GetUserPreferredUILanguages(names, out _, list, ref size)
             ? new string(list).Split('\0', StringSplitOptions.RemoveEmptyEntries) : [];
+    }
+
+    /// The same from the environment of a Linux session. Like other programs there, it takes the
+    /// list in LANGUAGE only when a language is set at all.
+    public static string[] OfLinux(Func<string, string?> variable)
+    {
+        string? Get(string name) => variable(name) is { Length: > 0 } v ? v : null;
+        var one = (Get("LC_ALL") ?? Get("LC_MESSAGES") ?? Get("LANG") ?? "C").Split('.', '@')[0];
+        if (one is "C" or "POSIX") return [];
+        return [.. (Get("LANGUAGE") ?? one).Split(':', StringSplitOptions.RemoveEmptyEntries).Append(one).Select(l => l.Split('.', '@')[0].Replace('_', '-'))];
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]

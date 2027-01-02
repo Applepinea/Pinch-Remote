@@ -97,7 +97,7 @@ sealed class TrayApp : ApplicationContext
 
     void ShowForm()
     {
-        if (form is null || form.IsDisposed) form = new(new(server, engine, store, activity, pointing, recorder, TogglePause, OpenPage, () => web.Wifi, SetWifi));
+        if (form is null || form.IsDisposed) form = new(new Panel(server, engine, store, activity, pointing, recorder, TogglePause, OpenPage, () => web.Wifi, SetWifi));
         form.Show();
         form.Activate();
     }

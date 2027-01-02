@@ -118,6 +118,9 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
 
     const ushort Ctrl = 0x11, ShiftKey = 0x10, TabKey = 0x09;
 
+    /// Keys that zoom in and out, where Ctrl with the wheel does not.
+    public (ushort[] In, ushort[] Out)? ZoomKeys { get; init; }
+
     /// The crown turned; 120 is a notch, up is positive.
     public void Crown(CrownUse use, int delta)
     {
@@ -128,14 +131,17 @@ public sealed class InputEngine(IInputSink sink, Func<long> nowMs)
             {
                 case CrownUse.Wheel: sink.Scroll(delta); return;
                 case CrownUse.Sideways: sink.ScrollSideways(delta); return;
-                case CrownUse.Zoom: With([Ctrl], () => sink.Scroll(delta)); return;
+                case CrownUse.Zoom when ZoomKeys is null: With([Ctrl], () => sink.Scroll(delta)); return;
             }
             var up = delta > 0;
             for (var n = Math.Min(8, Math.Abs(delta) / 120); n > 0; n--)
-                if (use == CrownUse.Tabs) With(up ? [Ctrl, ShiftKey] : [Ctrl], () => With([TabKey], () => { }));
+                if (use == CrownUse.Zoom) Together(up ? ZoomKeys!.Value.In : ZoomKeys!.Value.Out);
+                else if (use == CrownUse.Tabs) With(up ? [Ctrl, ShiftKey] : [Ctrl], () => With([TabKey], () => { }));
                 else With([CrownKey(use, up)], () => { });
         }
     }
+
+    void Together(ushort[] combo) => With(combo[..^1], () => With([combo[^1]], () => { }));
 
     public static ushort CrownKey(CrownUse use, bool up) => use switch
     {

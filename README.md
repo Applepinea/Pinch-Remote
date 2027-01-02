@@ -9,7 +9,7 @@
 
 # Pinch Remote
 
-用 Apple Watch 单手控制 Windows 电脑
+用 Apple Watch 单手控制电脑，支持 Windows，Linux 和 macOS 为测试版
 
 [下载](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [安装](#安装)
 
@@ -77,16 +77,48 @@
 
 - Apple Watch，watchOS 11 或更新
 - iPhone，iOS 18 或更新
-- Windows 10 2004 或更新的电脑，带蓝牙
-- 电脑窗口要用 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 显示，Windows 11 自带
-- 想当手柄用，还要装 [ViGEmBus 驱动](https://github.com/nefarius/ViGEmBus/releases)。它已经停止更新，只用键盘鼠标就不用装
+- 带蓝牙的电脑，系统是下面任意一种：
+  - Windows 10 2004 或更新
+  - Linux，要有 BlueZ（测试版）
+  - macOS 14 或更新（测试版）
+- Windows 上，电脑窗口要用 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 显示，Windows 11 自带
+- Windows 上想当手柄用，还要装 [ViGEmBus 驱动](https://github.com/nefarius/ViGEmBus/releases)。它已经停止更新，只用键盘鼠标就不用装。Linux 不用另装，macOS 不能当手柄用
 
 ## 安装
 
-**电脑**
+**Windows**
 
 1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote.exe`，放在一个不会删的文件夹里，双击打开。程序没有签名，Windows 可能会提醒。
 2. 它会待在右下角托盘里。想开机自动启动，在窗口的“设置”里打开。
+
+**Linux（测试版）**
+
+连接和按键只用模拟的手表测过，还没用真手表试过。遇到问题请到 [Issues](https://github.com/Applepinea/Pinch-Remote/issues) 里说。
+
+1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote-linux-x64.tar.gz`，ARM 电脑下载 `arm64` 那个，解压。
+2. 在解压出来的文件夹里打开终端，运行一次下面的命令，允许它模拟键盘和鼠标。想撤销就把 `setup` 换成 `unsetup`。
+
+   ```bash
+   sudo ./PinchRemote setup
+   ```
+
+3. 启动它，窗口会在浏览器里打开。
+
+   ```bash
+   ./PinchRemote
+   ```
+
+它会待在托盘里。桌面没有托盘时，再运行一次就能打开窗口。按键按美式键盘的位置发送，用其他键盘布局时，字母可能不一样。
+
+**macOS（测试版）**
+
+只在没有蓝牙的 Mac 上测过，还没用真手表试过。遇到问题请到 [Issues](https://github.com/Applepinea/Pinch-Remote/issues) 里说。
+
+1. 在[发布页](https://github.com/Applepinea/Pinch-Remote/releases/latest)下载 `PinchRemote-mac.zip`，解压后把 Pinch Remote 拖进“应用程序”。
+2. 程序没有签名，第一次打开会被拦下。到 系统设置 → 隐私与安全性 里点“仍要打开”。
+3. 按提示允许使用蓝牙，再到 系统设置 → 隐私与安全性 → 辅助功能 里打开 Pinch Remote，它才能按键。更新版本后可能要重新允许。
+
+它会待在菜单栏里。组合键会换成 Mac 的，比如 Ctrl+C 会变成 Command+C。
 
 **手表和 iPhone**
 
@@ -115,7 +147,9 @@
 
 ## 自己编译
 
-- 电脑：装 .NET 10，运行 `dotnet build windows/PinchRemote`。测试是 `dotnet test windows/PinchRemote.Tests`。
+- Windows：装 .NET 10，运行 `dotnet build windows/PinchRemote`。测试是 `dotnet test windows/PinchRemote.Tests`。
+- Linux：装 .NET 10，运行 `dotnet build desktop/Linux`。
+- macOS：装 .NET 10 和 Xcode，运行 `dotnet workload install macos`，再运行 `dotnet build desktop/Mac`。
 - 手表和 iPhone：GitHub Actions 会编译出未签名的 `.ipa`，不需要 Mac。
 - 界面文字的翻译在 `apple/Shared/Localizable.xcstrings`、`apple/Watch/InfoPlist.xcstrings` 和 `windows/PinchRemote.Core/strings.json`，代码里的中文就是键。漏了翻译，测试会失败。
 - 通信格式见 [docs/PROTOCOL.md](docs/PROTOCOL.md)，真机测试记录见 [docs/PROBE_RESULTS.md](docs/PROBE_RESULTS.md)。

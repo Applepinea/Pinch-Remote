@@ -46,6 +46,9 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// IPv4 address and port (6 bytes) for the Wi-Fi fallback, or zeros while it is off.
     public Func<byte[]> WifiAddress { get; init; } = () => new byte[6];
 
+    /// The watch speaks of Windows keys. This turns keys pressed together into what does the same here.
+    public Func<ushort[], ushort[]> Translate { get; init; } = k => k;
+
     /// While set, the watch sends pointer movement whatever its settings are, all of it goes
     /// here, and nothing reaches Windows.
     public Action<IReadOnlyList<(int X, int Y)>>? Calibrating
@@ -141,13 +144,15 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
             else
             switch (f.Type)
             {
-                case FrameType.State when f.Seq > s.LastState && Protocol.ParseKeys(d) is { } keys:
+                case FrameType.State when f.Seq > s.LastState && Protocol.ParseKeys(d) is { } wanted:
+                    var keys = Translate(wanted);
                     s.LastState = f.Seq;
                     var fresh = keys.Except(engine.Down).ToArray();
                     engine.SetHeld(keys);
                     if (!engine.Paused) after = () => { if (fresh.Length > 0) Tapped?.Invoke(fresh); };
                     break;
                 case FrameType.Tap when Protocol.ParseKeys(d) is { Length: > 0 } combo && combo.Distinct().Count() == combo.Length:
+                    combo = Translate(combo);
                     engine.Tap(combo);
                     if (!engine.Paused) after = () => Tapped?.Invoke(combo);
                     break;

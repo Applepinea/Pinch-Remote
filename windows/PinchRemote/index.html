@@ -79,7 +79,9 @@ small{color:#6f6c7c;display:block}#log{font:12px/1.6 Consolas,var(--cjk),monospa
 const TR={},tr=(s,...a)=>(TR[s]??s).replace(/\{(\d)\}/g,(_,i)=>a[i]);
 for(const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);w.nextNode();){const n=w.currentNode,k=n.data.trim();if(TR[k])n.data=n.data.replace(k,()=>TR[k])}
 for(const a of['title','aria-label'])for(const e of document.querySelectorAll(`[${a}]`))e.setAttribute(a,tr(e.getAttribute(a)));
-const $=i=>document.getElementById(i),app=window.chrome&&window.chrome.webview,say=m=>app.postMessage(m);
+/*key*/
+const $=i=>document.getElementById(i),view=window.chrome&&window.chrome.webview,key=view?'':sessionStorage.getItem('panel')||'',app=view||key,
+ say=m=>view?view.postMessage(m):fetch('/do',{method:'POST',headers:{'X-Key':key},body:m}).catch(lost);
 // ---- drawing
 const R=(x,y,w,h,r,c='l')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
 const P=(d,c='l')=>`<path class="${c}" d="${d}"/>`,C=(x,y,r,c='l')=>`<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
@@ -164,17 +166,20 @@ const flash=(k,ms)=>{until[k]=performance.now()+ms;setTimeout(paint,ms+10)};
 // Some languages need more room than the drawing has.
 const fit=(e,max)=>{e.style.fontSize='';const l=e.getComputedTextLength();if(l>max)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*max/l+'px'};
 const text=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
+// What is wrong, then what to do about it.
+const cut=(t,by,or='')=>{const i=t.indexOf(by);return i<0?[t,or]:[t.slice(0,i),t.slice(i+by.length)]};
 function show(n){
  s=n;const ok=s.watch&&!s.paused,now=performance.now();
  $('led').className=ok?'on':'';
- text('state',s.paused?tr('已暂停'):s.watch?tr('已连接 {0}',s.watch):s.pairing?tr('正在等待配对'):tr('等待手表'));
+ text('state',s.blocked?tr('还差一步'):s.paused?tr('已暂停'):s.watch?tr('已连接 {0}',s.watch):s.pairing?tr('正在等待配对'):tr('等待手表'));
  text('link',s.watch&&s.interval?tr('蓝牙 {0} ms',s.interval):s.wifi?tr('蓝牙 + Wi‑Fi'):tr('蓝牙'));
  const none=s.devices&&!s.devices.length;
- const[a,b]=s.paused?[tr('已暂停'),tr('手表的操作不会传到电脑，点“继续”恢复')]
+ const[a,b]=s.blocked?cut(s.radio,tr('，'))
+  :s.paused?[tr('已暂停'),tr('手表的操作不会传到电脑，点“继续”恢复')]
   :s.watch?[s.taps?tr('正常工作'):tr('可以用了'),s.taps?tr('捏合、点屏幕和表冠都会显示在这里'):tr('捏一下，或点一下手表屏幕试试')]
   :s.pairing?[tr('等待配对'),tr('在手表上打开 Pinch Remote，会自动配上')]
   :none?[tr('还没有配对手表'),tr('点右上角“配对手表”，再打开手表上的 App')]
-  :[s.radio,tr('在手表上打开 Pinch Remote，会自动连上')];
+  :cut(s.radio,tr('，'),tr('在手表上打开 Pinch Remote，会自动连上'));
  for(const[i,t]of[['hint1',a],['hint2',b]])if($(i).textContent!==t){text(i,t);fit($(i),610)}
  if(was){if(s.taps>was.taps){for(const k of s.combo)flash(k,220);note(s.name,s.taps-was.taps)}
   if(s.wheel!==was.wheel){const up=s.wheel>was.wheel;flash(up?262:263,180);roll=now+180;setTimeout(paint,190);note(up?tr('滚轮向上'):tr('滚轮向下'),Math.max(1,Math.round(Math.abs(s.wheel-was.wheel)/120)))}
@@ -195,8 +200,11 @@ function note(name,n){const at=new Date().toTimeString().slice(0,8),top=seen[0];
  $('recent').innerHTML=seen.map((e,i)=>`<text class="e" x="2200" y="${346+i*62}">${esc(e.name)}${e.n>1?' ×'+e.n:''}</text><text class="e z" x="2408" y="${373+i*62}">${e.at}</text>`).join('');
  for(const e of $('recent').querySelectorAll('.e:not(.z)'))fit(e,212)}
 function lost(){text('state',tr('程序没有在运行'));$('led').className='';$('stage').classList.add('off')}
-if(app){app.addEventListener('message',e=>show(e.data));document.querySelectorAll('.app').forEach(e=>e.hidden=false)}
-else{const src=new EventSource('/events');src.onmessage=e=>show(JSON.parse(e.data));src.onerror=lost}
+if(app)document.querySelectorAll('.app').forEach(e=>e.hidden=false);
+if(view)view.addEventListener('message',e=>show(e.data));
+else{const src=new EventSource('/events?key='+key);src.onerror=lost;
+ // The program was restarted: this page may only look on.
+ src.onmessage=e=>{const n=JSON.parse(e.data);if(key&&!n.devices){sessionStorage.removeItem('panel');location.reload()}else show(n)}}
 // ---- controls, only inside the program's own window
 let listed='',logged='';
 const menu=open=>{$('more').hidden=!open;$('bmore').setAttribute('aria-expanded',open)};

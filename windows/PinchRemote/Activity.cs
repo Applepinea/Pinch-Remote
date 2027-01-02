@@ -5,7 +5,7 @@ using PinchRemote.Core;
 namespace PinchRemote;
 
 /// What the page shows: totals only ever grow, so a missed update loses nothing.
-sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio, Func<int>? interval = null)
+sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio, Func<int>? interval = null, Func<bool>? blocked = null)
 {
     int taps, last, x, y, wheel, turns;
     string turn = "", name = "", brief = "";
@@ -43,6 +43,7 @@ sealed class Activity(LinkServer server, InputEngine engine, Func<string> radio,
             paused = engine.Paused,
             pairing = server.PairingOpen,
             radio = radio(),
+            blocked = blocked?.Invoke() ?? false,
             interval = interval?.Invoke() ?? 0,
             down = engine.Down.Select(k => (int)k),
             taps, last, name, brief, combo = combo.Select(k => (int)k),

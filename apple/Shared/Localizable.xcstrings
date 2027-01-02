@@ -790,7 +790,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Pinch Remote on the new PC and click Pair watch"
+            "value" : "Open Pinch Remote on the new computer and click Pair watch"
           }
         },
         "ja" : {
@@ -1544,7 +1544,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Pinch Remote on the PC and it connects by itself"
+            "value" : "Open Pinch Remote on the computer and it connects by itself"
           }
         },
         "ja" : {
@@ -1776,7 +1776,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change PC"
+            "value" : "Change computer"
           }
         },
         "ja" : {
@@ -2095,7 +2095,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Looking for your PC"
+            "value" : "Looking for your computer"
           }
         },
         "ja" : {
@@ -2124,7 +2124,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Looking for your PC…"
+            "value" : "Searching…"
           }
         },
         "ja" : {
@@ -2675,7 +2675,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paused on the PC"
+            "value" : "Computer paused"
           }
         },
         "ja" : {
@@ -3313,7 +3313,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect to the PC to reset."
+            "value" : "Connect to the computer to reset."
           }
         },
         "ja" : {

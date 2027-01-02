@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    <AssemblyName>PinchRemote</AssemblyName>
+    <RootNamespace>PinchRemote</RootNamespace>
+    <ApplicationId>app.pinchremote.mac</ApplicationId>
+    <ApplicationTitle>Pinch Remote</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(Version)</ApplicationVersion>
+    <RuntimeIdentifiers>osx-arm64;osx-x64</RuntimeIdentifiers>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <!-- Trimming would break the web server and JSON. -->
+    <LinkMode>None</LinkMode>
+    <!-- The static one insists on the very newest Xcode. -->
+    <Registrar>dynamic</Registrar>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../windows/PinchRemote/Guard.cs" LinkBase="Shared" />
+    <BundleResource Include="AppIcon.icns" />
+    <!-- Why it wants Bluetooth. Without these folders macOS also takes the app for an English one. -->
+    <BundleResource Include="*.lproj/InfoPlist.strings" />
+  </ItemGroup>
+</Project>

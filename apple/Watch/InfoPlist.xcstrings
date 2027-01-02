@@ -7,7 +7,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connects directly to your PC to control it."
+            "value" : "Connects directly to your computer to control it."
           }
         },
         "ja" : {
@@ -36,7 +36,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Controls your PC over Wi-Fi when Bluetooth cannot reach it."
+            "value" : "Controls your computer over Wi-Fi when Bluetooth cannot reach it."
           }
         },
         "ja" : {

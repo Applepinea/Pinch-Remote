@@ -23,7 +23,7 @@ public sealed partial class LangTests : IDisposable
     [Fact] public void Every_text_in_the_program_is_translated()
     {
         var missing = new List<string>();
-        foreach (var file in new[] { "PinchRemote", "PinchRemote.Core" }.SelectMany(d => Directory.GetFiles(Path.Combine(Here(), d), "*.cs")))
+        foreach (var file in new[] { "PinchRemote", "PinchRemote.Core", "../desktop/Common", "../desktop/Linux", "../desktop/Mac" }.SelectMany(d => Directory.GetFiles(Path.Combine(Here(), d), "*.cs")))
         {
             if (Path.GetFileName(file) == "SelfTest.cs") continue;
             foreach (Match m in Literal().Matches(File.ReadAllText(file)))
@@ -73,6 +73,28 @@ public sealed partial class LangTests : IDisposable
     {
         if (OperatingSystem.IsWindows()) Assert.Matches("^[a-zA-Z]{2,3}(-|$)", Lang.OfWindows()[0]);
         else Assert.Empty(Lang.OfWindows());
+    }
+
+    [Theory]
+    [InlineData("zh-Hans", "zh_CN.UTF-8", null)]
+    [InlineData("zh-Hant", "zh_TW.UTF-8", null)]
+    [InlineData("ja", "ja_JP.UTF-8", "")]
+    [InlineData("ja", "en_US.UTF-8", "fr:ja:en")]
+    [InlineData("en", "de_DE.UTF-8@euro", null)]
+    [InlineData("en", "C.UTF-8", "ja")]
+    [InlineData("en", null, null)]
+    public void The_language_follows_linux(string want, string? lang, string? list) =>
+        Assert.Equal(want, Lang.Choose(Lang.OfLinux(v => v switch { "LANG" => lang, "LANGUAGE" => list, _ => null })));
+
+    /// The page shows what is wrong in large letters and what to do below it.
+    [Fact] public void What_stands_in_the_way_has_two_parts_in_every_language()
+    {
+        foreach (var (text, all) in Lang.Table.Where(t => t.Key.StartsWith("还不能按键，", StringComparison.Ordinal)))
+            foreach (var l in others)
+            {
+                var at = all[l].IndexOf(Lang.In(l, "，"), StringComparison.Ordinal);
+                Assert.True(at > 0 && at < all[l].Length - 5, $"{l}: {text}");
+            }
     }
 
     [Fact] public void Names_logs_and_the_page_change_with_the_language()

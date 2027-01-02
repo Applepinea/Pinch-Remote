@@ -52,7 +52,7 @@ sealed class Guard : IDisposable
         }
     }
 
-    public static void Run()
+    public static void Run(Action<ushort> release)
     {
         ushort[] down = [];
         try
@@ -62,6 +62,6 @@ sealed class Guard : IDisposable
                 down = [.. line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ushort.Parse)];
         }
         catch (Exception e) when (e is IOException or FormatException) { }
-        foreach (var k in down.Where(k => !KeyCodes.IsPad(k))) WindowsInput.Set(k, false);
+        foreach (var k in down.Where(k => !KeyCodes.IsPad(k))) release(k);
     }
 }
