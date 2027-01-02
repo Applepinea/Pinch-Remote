@@ -35,27 +35,34 @@ final class LanguageTests: XCTestCase {
     }
 
     func testEveryLanguage() throws {
-        for (language, crown, click) in [("en", "Crown", "Left click"), ("ja", "Digital Crown", "左クリック"), ("zh-Hant", "錶冠", "左鍵")] {
+        for (language, crown, click, add) in [("en", "Crown", "Left click", "Add a key"), ("ja", "Digital Crown", "左クリック", "キーを追加"), ("zh-Hant", "錶冠", "左鍵", "新增按鍵")] {
             #if os(watchOS)
             for demo in ["pairing", "searching", "gyro"] { open(language, ["-demo", demo]); try look(language, "main-\(demo)") }
-            for page in ["settings", "slot", "keyboard", "gamepad", "gyro", "crown", "pinch", "haptic", "pair"] {
+            for (name, touch, more) in [("second-0", "0", []), ("second-6", "6", []), ("edit-3", "3", ["-edit", "YES"])] as [(String, String, [String])] {
+                open(language, ["-demo", "ready", "-second", "YES", "-touch", touch] + more)
+                try look(language, name)
+            }
+            for page in ["settings", "sensitivity", "slot", "keyboard", "gamepad", "gyro", "crown", "pinch", "haptic", "pair", "add"] {
                 open(language, ["-demo", "ready", "-page", page])
                 try look(language, page, expect: page == "crown" ? crown : nil)
                 // A list only has what is on the screen.
-                if ["settings", "gyro", "pinch"].contains(page) {
+                if ["settings", "sensitivity", "gyro"].contains(page) {
                     for _ in 0..<2 { app.swipeUp() }
                     try look(language, "\(page)-end")
                 }
             }
             #else
             open(language)
-            try look(language, "top", expect: crown)
+            try look(language, "top", expect: add)
             app.buttons.matching(NSPredicate(format: "label CONTAINS %@", click)).firstMatch.tap()
             sleep(2)
             try look(language, "keys", expect: click)
             open(language)
-            for _ in 0..<3 { app.swipeUp() }
-            try look(language, "end")
+            for i in 1...3 { app.swipeUp(); try look(language, "down-\(i)", expect: i == 1 ? crown : nil) }
+            open(language)
+            app.buttons[add].firstMatch.tap()
+            sleep(2)
+            try look(language, "add", expect: add)
             #endif
         }
     }

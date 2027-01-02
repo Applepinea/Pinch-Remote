@@ -24,7 +24,7 @@ final class Sync: NSObject, WCSessionDelegate {
     }
 
     private func receive(_ d: [String: Any]) {
-        guard let raw = d["settings"] as? Data, let s = try? JSONDecoder().decode(Settings.self, from: raw) else { return }
+        guard let raw = d["settings"] as? Data, let s = Settings(data: raw) else { return }
         DispatchQueue.main.async {
             guard s.edited > self.latest.edited else { return }
             self.latest = s

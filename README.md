@@ -33,7 +33,12 @@
 <tr>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-main.png" width="200" alt="主界面"><br>主界面</td>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-both.png" width="200" alt="主界面（双键）"><br>主界面（双键）</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-second.png" width="200" alt="第二页"><br>第二页</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-edit.png" width="200" alt="编辑第二页"><br>编辑第二页</td>
+</tr>
+<tr>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-settings.png" width="200" alt="设置"><br>设置</td>
+<td align="center" valign="top" width="25%"><img src="docs/images/watch-sensitivity.png" width="200" alt="灵敏度"><br>灵敏度</td>
 <td align="center" valign="top" width="25%"><img src="docs/images/watch-crown.png" width="200" alt="表冠功能"><br>表冠功能</td>
 </tr>
 </table>
@@ -43,10 +48,15 @@
 | 捏一下 | 默认是鼠标左键，可以换 |
 | 捏两下 | 默认没有设，要连着捏 |
 | 按住屏幕上的键 | 电脑一直按着，松手才放开 |
+| 点屏幕上的键 | 按一下，不方便捏的时候用 |
 | 转手腕 | 移动鼠标，或者当左摇杆、右摇杆，默认关闭 |
 | 转表冠 | 滚轮，也能改成左右滚动、缩放、音量、方向键、切换标签页 |
 
 苹果自带的“互点两下”要亮屏才有反应，而且会慢一秒多，所以捏合是自己识别的，用的是手表的加速计和陀螺仪。不支持互点两下的旧型号也能用。
+
+**第二页**　在主界面向左滑。最多放 6 个用手指点的键，键盘、鼠标、手柄的都行，带圆圈的字母是手柄键。点右上角的铅笔，可以添加、删除、换键，拖动能换位置。在第二页捏合、转手腕、转表冠照样有用。
+
+**灵敏度**　捏一下、捏两下、陀螺仪和表冠各有一个滑块，都在 设置 → 灵敏度 里。
 
 ## iPhone 上
 
@@ -57,7 +67,7 @@
 </tr>
 </table>
 
-手机只用来安装和改设置。嫌手表屏幕小就在这里改，两边会同步。
+手机只用来安装和改设置。嫌手表屏幕小就在这里改，第二页的键也能在这里加，两边会同步。
 
 ## 需要什么
 
@@ -90,7 +100,7 @@
 
 - **指针方向不对**：点电脑窗口上方的“校准指针”，跟着圆点移动大约半分钟。
 - **想连续快捏**：震动选“清脆”，只设“捏一下”。设了“捏两下”，每次都要多等一会儿来分辨。
-- **老是误触，或者捏了没反应**：在手表的 设置 → 捏合识别 里调灵敏度，捏一下和捏两下分开调。打字或者拿东西时，可以在电脑上点“暂停”。
+- **老是误触，或者捏了没反应**：在手表的 设置 → 灵敏度 里调，捏一下和捏两下分开调。打字或者拿东西时，可以在电脑上点“暂停”。
 - **蓝牙连不上**：在电脑窗口的“设置”里打开 Wi‑Fi 备用。手表和电脑要在同一个局域网。
 
 ## 安全

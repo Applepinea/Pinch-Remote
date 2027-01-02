@@ -19,8 +19,9 @@ jobs:
           swiftc apple/Shared/PinchDetector.swift apple/Tests/detector/main.swift -o /tmp/detector-tests & a=$!
           swiftc apple/Watch/Wire.swift apple/Shared/Keys.swift apple/Shared/Localize.swift apple/Tests/protocol/main.swift -o /tmp/protocol-tests & b=$!
           swiftc apple/Watch/Aim.swift apple/Tests/aim/main.swift -o /tmp/aim-tests & c=$!
-          wait $a; wait $b; wait $c
-          /tmp/detector-tests; /tmp/aim-tests; /tmp/protocol-tests docs/vectors.txt
+          swiftc apple/Shared/PinchDetector.swift apple/Shared/Keys.swift apple/Shared/Settings.swift apple/Shared/Localize.swift apple/Tests/settings/main.swift -o /tmp/settings-tests & d=$!
+          wait $a; wait $b; wait $c; wait $d
+          /tmp/detector-tests; /tmp/settings-tests; /tmp/aim-tests; /tmp/protocol-tests docs/vectors.txt
           python3 apple/Tests/language.py
       - name: Install XcodeGen
         timeout-minutes: 3
