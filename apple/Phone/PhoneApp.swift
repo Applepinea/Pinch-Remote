@@ -80,6 +80,7 @@ struct ConfigView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             Form {
                 Group {
                 Section {
@@ -112,17 +113,20 @@ struct ConfigView: View {
                 } footer: {
                     Text("自动：跟随主屏幕的图标外观。")
                 }
-                Section {
-                    Link("作者网站 \(About.site)", destination: About.url(About.site))
-                    Link(About.address, destination: About.url(About.address))
-                } footer: {
-                    Text("版本 \(About.version) · \(About.licence)")
-                }
+                Section { about.listRowBackground(Color.clear) }
                 }
                 .listRowBackground(Look.card)
             }
             .scrollContentBackground(.hidden)
             .background(Look.back)
+            #if targetEnvironment(simulator)
+            .task {
+                guard UserDefaults.standard.bool(forKey: "end") else { return }
+                try? await Task.sleep(for: .seconds(2))
+                scroll.scrollTo("about", anchor: .bottom)
+            }
+            #endif
+            }
             .navigationTitle("Pinch Remote")
             .navigationDestination(item: $picking) { KeyPicker(target: $0) }
         }
@@ -180,6 +184,30 @@ struct ConfigView: View {
         } footer: {
             Text("只用手指点的按键，最多 \(Settings.maxTouchKeys) 个。按住拖动换位置，向左滑删除。")
         }
+    }
+
+    private var about: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            link("LogoCSA", 42, About.site)
+            link("LogoGitHub", 23, About.address)
+            Text("版本 \(About.version) · \(About.licence)").font(.footnote).opacity(0.8).padding(.top, 6)
+        }
+        .id("about")
+    }
+
+    private func link(_ logo: String, _ width: CGFloat, _ address: String) -> some View {
+        Link(destination: About.url(address)) {
+            HStack(spacing: 12) {
+                Image(logo).resizable().scaledToFit().frame(width: width).frame(width: 42)
+                Text(address).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(Look.ink)
+            .frame(height: 30)
+            .contentShape(Rectangle())
+        }
+        // Each link of the row answers only to its own touch.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(address)
     }
 
     private func choices<T: CaseIterable & Hashable & RawRepresentable>(_ title: String, _ value: Binding<T>) -> some View

@@ -50,6 +50,9 @@ phone() {
     alive "$pid" "phone-$look"
     xcrun simctl io "$udid" screenshot "build/screens/phone-$look.png" >/dev/null 2>&1
     late phone "$udid" "$look"
+    xcrun simctl terminate "$udid" app.pinchremote 2>/dev/null || true
+    xcrun simctl launch "$udid" app.pinchremote -demo none -end YES >/dev/null; sleep 12
+    xcrun simctl io "$udid" screenshot "build/screens/phone-$look-end.png" >/dev/null 2>&1
     # The home screen shows whether the icon follows the system.
     xcrun simctl terminate "$udid" app.pinchremote 2>/dev/null || true
     sleep 4; xcrun simctl io "$udid" screenshot "build/screens/home-$look.png" >/dev/null 2>&1
