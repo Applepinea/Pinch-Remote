@@ -109,7 +109,8 @@ final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     private var wantsPairing: Bool { record == nil || rePairing }
 
-    func tap(_ key: UInt16) { send(.tap, Wire.bytes(key)) }
+    /// The last key is pressed while the others are down.
+    func tap(_ keys: [UInt16]) { send(.tap, keys.reduce(into: Data()) { $0 += Wire.bytes($1) }) }
     func scroll(_ delta: Int16, as use: UInt8) { send(.scroll, Wire.bytes(delta) + Data([use])) }
     /// Forget the pointer calibration.
     func resetPointing() { send(.reset, Data()) }

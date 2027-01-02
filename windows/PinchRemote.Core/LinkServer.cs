@@ -33,7 +33,7 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
     /// Events run on the caller's thread while no lock is held.
     public event Action? Changed;
     public event Action<string>? Log;
-    public event Action<ushort>? Tapped;
+    public event Action<ushort[]>? Tapped;
     public event Action? PadWanted;
     /// Pointer (dx, dy) or, with dx 0 and true, the wheel.
     public event Action<int, int, bool>? Moved;
@@ -143,11 +143,11 @@ public sealed class LinkServer(InputEngine engine, IDeviceStore store, Func<long
                     s.LastState = f.Seq;
                     var fresh = keys.Except(engine.Down).ToArray();
                     engine.SetHeld(keys);
-                    if (!engine.Paused) after = () => { foreach (var k in fresh) Tapped?.Invoke(k); };
+                    if (!engine.Paused) after = () => { if (fresh.Length > 0) Tapped?.Invoke(fresh); };
                     break;
-                case FrameType.Tap when Protocol.ParseKeys(d) is [var key]:
-                    engine.Tap(key);
-                    if (!engine.Paused) after = () => Tapped?.Invoke(key);
+                case FrameType.Tap when Protocol.ParseKeys(d) is { Length: > 0 } combo && combo.Distinct().Count() == combo.Length:
+                    engine.Tap(combo);
+                    if (!engine.Paused) after = () => Tapped?.Invoke(combo);
                     break;
                 case FrameType.Pad when d.Length == 0:
                     after = () => PadWanted?.Invoke();

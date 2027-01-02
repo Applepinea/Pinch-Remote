@@ -204,6 +204,18 @@ struct SlotView: View {
     }
 }
 
+private struct KeyChip: View {
+    let label: Text, chosen: Bool
+    init(_ label: Text, chosen: Bool) { self.label = label; self.chosen = chosen }
+
+    var body: some View {
+        label.font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(RoundedRectangle(cornerRadius: 9).fill(chosen ? Palette.purple : Palette.slate))
+            .foregroundStyle(Palette.paper)
+    }
+}
+
 struct KeysView: View {
     @EnvironmentObject private var controller: Controller
     @Environment(\.dismiss) private var dismiss
@@ -212,10 +224,26 @@ struct KeysView: View {
     /// Back to the second page, where the new key shows.
     let done: () -> Void
     @State private var expanded = false
+    /// Held down together with the key.
+    @State private var held: UInt16 = 0
 
     var body: some View {
-        let current = controller.settings[target]
+        let chosen = controller.settings[target], current = Keys.group(chosen) == group ? Keys.base(chosen) : 0
         Page(title: group.rawValue) {
+            if group != .gamepad {
+                Section {
+                    HStack(spacing: 4) {
+                        ForEach(Keys.modifiers, id: \.bit) { m in
+                            Button { hold(m.bit, chosen) } label: { KeyChip(Text(m.name), chosen: held & m.bit != 0) }.buttonStyle(.plain)
+                                .accessibilityAddTraits(held & m.bit != 0 ? .isSelected : [])
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("组合键：同时按住")
+                }
+            }
             ForEach(Keys.common(group), id: \.code) { key in
                 Button { choose(key.code) } label: { Choice(Keys.label(key.code), chosen: key.code == current) }
                     .accessibilityLabel(Keys.spoken(key.code))
@@ -231,15 +259,26 @@ struct KeysView: View {
                 }
             }
             if expanded {
+                if group == .keyboard {
+                    Section("常用组合") {
+                        ForEach(Keys.combos, id: \.code) { c in
+                            Button { finish(c.code) } label: {
+                                HStack {
+                                    Text(c.name)
+                                    Spacer()
+                                    Text(Keys.name(c.code)).font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
+                                        .foregroundStyle(c.code == chosen ? Palette.lavender : Palette.shell.opacity(0.7))
+                                }
+                            }
+                        }
+                    }
+                }
                 ForEach(Keys.more(group), id: \.title) { section in
                     Section(section.title) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 4)], spacing: 4) {
                             ForEach(section.keys, id: \.code) { key in
                                 Button { choose(key.code) } label: {
-                                    Keys.label(key.code).font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
-                                        .frame(maxWidth: .infinity, minHeight: 38)
-                                        .background(RoundedRectangle(cornerRadius: 9).fill(key.code == current ? Palette.purple : Palette.slate))
-                                        .foregroundStyle(Palette.paper)
+                                    KeyChip(Keys.label(key.code), chosen: key.code == current)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -251,10 +290,21 @@ struct KeysView: View {
             }
         }
         // A key that is already chosen must not be hidden behind "expand".
-        .onAppear { expanded = Keys.group(current) == group && !Keys.common(group).contains { $0.code == current } }
+        .onAppear {
+            expanded = current != 0 && !Keys.common(group).contains { $0.code == current }
+            held = current != 0 ? Keys.held(chosen) : 0
+        }
     }
 
-    private func choose(_ code: UInt16) {
+    /// A key of this group that is already chosen changes at once.
+    private func hold(_ bit: UInt16, _ chosen: UInt16) {
+        held ^= bit
+        if Keys.group(chosen) == group { controller.settings[target] = Keys.combine(held, chosen) }
+    }
+
+    private func choose(_ key: UInt16) { finish(Keys.combine(held, key)) }
+
+    private func finish(_ code: UInt16) {
         controller.settings[target] = code
         if case .touch = target { done() } else { dismiss() }
     }

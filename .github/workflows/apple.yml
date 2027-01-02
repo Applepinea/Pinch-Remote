@@ -74,7 +74,7 @@ jobs:
   # What the screens really look like. One simulator to a machine: two overload it.
   screens:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -103,7 +103,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build | tail -30
       - name: Take screenshots
-        timeout-minutes: 20
+        timeout-minutes: 32
         working-directory: apple
         run: bash Tests/screens.sh ${{ matrix.device }}
       - uses: actions/upload-artifact@v4

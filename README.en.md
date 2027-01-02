@@ -56,6 +56,8 @@ Apple's own double tap only works while the screen is lit, and it arrives more t
 
 **Second page.** Swipe left on the main screen. It holds up to six keys that you tap, from the keyboard, the mouse or the controller. Letters in a circle are controller buttons. The pencil at the top right lets you add, remove and change keys, and drag them into order. Pinches, the wrist and the crown keep working on this page.
 
+**Key combinations.** When choosing a key, tap Ctrl, Shift, Alt or Win first, then the key to press with them, such as Ctrl+Z. Common ones like copy, paste and switching windows are ready to pick. They work for pinches and for the second page.
+
 **Sensitivity.** Single pinch, double pinch, gyroscope and crown each have a slider in 设置 → 灵敏度 (Settings → Sensitivity).
 
 ## On the iPhone

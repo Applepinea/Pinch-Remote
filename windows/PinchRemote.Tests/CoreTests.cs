@@ -197,6 +197,38 @@ public class CoreTests
         Assert.Empty(keys.Down);
     }
 
+    [Fact] public void Combination_goes_down_in_order_and_lets_the_key_go_first()
+    {
+        var w = Paired();
+        string? name = null;
+        server.Tapped += k => name = KeyCodes.Name(k);
+        w.Send(FrameType.Tap, 0x11, 0x10, 0x53);
+        Assert.Equal(["11+", "10+", "53+"], keys.Log);
+        Assert.Equal("Ctrl + Shift + S", name);
+        Wait(60);
+        Assert.Equal("53-", keys.Log[3]);
+        Assert.Empty(keys.Down);
+
+        keys.Log.Clear();
+        w.Send(FrameType.State, 0x5B, 0x44);
+        Wait(100);
+        Assert.Equal([0x5B, 0x44], keys.Down.Order().Reverse());
+        w.Send(FrameType.State);
+        Assert.Equal(["5B+", "44+", "44-", "5B-"], keys.Log);
+    }
+
+    [Fact] public void Combination_leaves_a_held_modifier_down_and_a_pause_releases_all()
+    {
+        var w = Paired();
+        w.Send(FrameType.State, 0x11);
+        w.Send(FrameType.Tap, 0x11, 0x43);
+        Wait(60);
+        Assert.Equal([0x11], keys.Down);
+        w.Send(FrameType.Tap, 0x11, 0x12, 0x56);
+        engine.Paused = true;
+        Assert.Empty(keys.Down);
+    }
+
     [Fact] public void Tap_that_becomes_a_hold_stays_down_and_a_held_key_ignores_taps()
     {
         var w = Paired();
@@ -246,7 +278,7 @@ public class CoreTests
     [Fact] public void Unknown_keys_and_malformed_frames_are_rejected()
     {
         var w = Paired();
-        w.Send(FrameType.Tap, 0x5B);
+        w.Send(FrameType.Tap, 0x5D);
         w.Send(FrameType.Tap, 0x0D, 0x0D);
         w.Send((FrameType)9, 0x0D);
         foreach (var n in new[] { 0, 1, 5, 20, 21, 200 }) { server.WriteCommand("w", new byte[n]); server.WriteLink("w", new byte[n]); server.WritePair("w", new byte[n]); }
