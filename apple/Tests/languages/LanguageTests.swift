@@ -13,11 +13,11 @@ final class LanguageTests: XCTestCase {
         (e.label.isEmpty ? [] : [(e.label, e.frame, e.elementType == .staticText)]) + e.children.flatMap(texts)
     }
 
-    /// Along the edge, where no slider takes the finger.
+    /// Along the edge, where no slider takes the finger, and held at the end so that the list stops there.
     private func scroll() {
         #if os(watchOS)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.25)))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.2)
         #else
         app.swipeUp()
         #endif
@@ -63,14 +63,17 @@ final class LanguageTests: XCTestCase {
                 try look(language, page, expect: page == "crown" ? crown : nil)
                 // A list only has what is on the screen.
                 if ["settings", "sensitivity", "gyro"].contains(page) {
-                    for i in 1...3 { scroll(); try look(language, "\(page)-\(i)") }
+                    for i in 1...4 { scroll(); try look(language, "\(page)-\(i)") }
                 }
                 // The ready combinations come after "show more", below the common keys.
                 if page == "keyboard" {
                     let button = app.buttons[more].firstMatch
-                    for _ in 0..<6 where !button.isHittable { app.swipeUp(velocity: .slow) }
+                    for _ in 0..<8 where !button.isHittable { scroll() }
                     button.tap()
-                    for i in 1...2 { app.swipeUp(velocity: .slow); try look(language, "combinations-\(i)", expect: i == 1 ? copy : nil) }
+                    let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", copy)).firstMatch
+                    for _ in 0..<4 where !first.waitForExistence(timeout: 2) { scroll() }
+                    try look(language, "combinations", expect: copy)
+                    for i in 1...3 { scroll(); try look(language, "combinations-\(i)") }
                 }
             }
             #else
