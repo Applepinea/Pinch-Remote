@@ -76,20 +76,8 @@ jobs:
           test "$(readlink "/Volumes/Pinch Remote/Applications")" = /Applications
           ditto "/Volumes/Pinch Remote/Pinch Remote.app" "/Applications/Pinch Remote.app"
           codesign --verify --deep --strict "/Applications/Pinch Remote.app"
-          open "/Volumes/Pinch Remote"; sleep 6
+          open "/Volumes/Pinch Remote"; sleep 25
           screencapture -x "$RUNNER_TEMP/selftest.txt.dmg.png" || true
-          # The Finder of this machine draws no icons at all, so ask the system for them.
-          cat > "$RUNNER_TEMP/icon.swift" <<'SWIFT'
-          import AppKit
-          let paths = ["/Volumes/Pinch Remote/Pinch Remote.app", "/Applications/Pinch Remote.app", "/Applications/Safari.app", "/Applications"]
-          let sheet = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 256, bitsPerSample: 8, samplesPerPixel: 4,
-                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-          NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sheet)
-          for (i, p) in paths.enumerated() { NSWorkspace.shared.icon(forFile: p).draw(in: NSRect(x: i * 256, y: 0, width: 256, height: 256)) }
-          try! sheet.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
-          SWIFT
-          swift "$RUNNER_TEMP/icon.swift" "$RUNNER_TEMP/selftest.txt.icons.png"
-          open -R /Applications/Safari.app; sleep 6; screencapture -x "$RUNNER_TEMP/selftest.txt.finder.png" || true
           hdiutil detach -force "/Volumes/Pinch Remote"
       - name: Self-test
         timeout-minutes: 3
