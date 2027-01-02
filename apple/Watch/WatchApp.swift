@@ -34,7 +34,7 @@ struct RootView: View {
             .toolbar {
                 if !editing {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { path = [.settings] } label: {
+                        Button { if !controller.locked { path = [.settings] } } label: {
                             Image(systemName: "gearshape.fill").foregroundStyle(Palette.shell)
                         }
                         .tint(Palette.slate)
@@ -43,7 +43,10 @@ struct RootView: View {
                 }
                 if page == 1, controller.status != .pairing, !controller.settings.touchKeys.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { withAnimation(.snappy(duration: 0.2)) { editing.toggle() } } label: {
+                        Button {
+                            guard !controller.locked else { return }
+                            withAnimation(.snappy(duration: 0.2)) { editing.toggle() }
+                        } label: {
                             Image(systemName: editing ? "checkmark" : "pencil").foregroundStyle(editing ? Palette.night : Palette.shell)
                         }
                         .tint(editing ? Palette.lavender : Palette.slate)
@@ -65,6 +68,7 @@ struct RootView: View {
                 }
             }
         }
+        .overlay { if controller.locked { TouchShield() } }
         .onAppear { controller.setPhase(phase); controller.setDim(dim) }
         .onChange(of: dim) { _, v in controller.setDim(v) }
         .onChange(of: phase) { _, v in
@@ -99,6 +103,19 @@ struct RootView: View {
         }
         #endif
         return []
+    }
+}
+
+/// Lies over everything while the screen is dimmed and swallows touches.
+private struct TouchShield: View {
+    @EnvironmentObject private var controller: Controller
+    @GestureState private var touching = false
+
+    var body: some View {
+        Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+            .gesture(DragGesture(minimumDistance: 0).updating($touching) { _, on, _ in on = true })
+            .onChange(of: touching) { controller.knock() }
+            .accessibilityHidden(true)
     }
 }
 
@@ -157,6 +174,13 @@ struct SettingsView: View {
                 row("表冠", Text(s.crown.rawValue), .crown)
                 row("捏合识别", Text(s.gesture.label), .pinch)
                 row("震动", Text(s.haptic.rawValue), .haptic)
+            }
+            Section {
+                Toggle("熄屏防误触", isOn: $controller.settings.touchLock)
+            } footer: {
+                Text("熄屏时第一下只点亮屏幕，不按键。捏合、表冠和转手腕照常。")
+            }
+            Section {
                 NavigationLink("换一台电脑", value: Route.pair)
             } footer: {
                 Text(verbatim: "版本 \(About.version)\n\(About.licence)\n\(About.site)\n\(About.address)").padding(.top, 8)

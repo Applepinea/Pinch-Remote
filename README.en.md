@@ -58,6 +58,8 @@ Apple's own double tap only works while the screen is lit, and it arrives more t
 
 **Key combinations.** When choosing a key, tap Ctrl, Shift, Alt or Win first, then the key to press with them, such as Ctrl+Z. Common ones like copy, paste and switching windows are ready to pick. They work for pinches and for the second page.
 
+**Touch lock.** While the watch screen is dimmed, the first touch only lights it up and presses nothing. Pinches and the crown keep working. On by default; turn it off with 熄屏防误触 in the settings.
+
 **Sensitivity.** Single pinch, double pinch, gyroscope and crown each have a slider in 设置 → 灵敏度 (Settings → Sensitivity).
 
 ## On the iPhone

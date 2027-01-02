@@ -19,6 +19,9 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     @Published var status = Link.Status.searching
     /// The key that fired last, for a moment, so the button can light up.
     @Published var lit: Target?
+    /// Touches do nothing: the screen is dimmed, or has only just lit up.
+    @Published private(set) var locked = false
+    private var dimmed = false, unlocks = 0
     /// Held down on the screen right now.
     private var touch: (code: UInt16, beat: Timer)?
     private var finger = false
@@ -126,7 +129,27 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         update()
     }
 
-    func setDim(_ value: Bool) { queue.async { self.dim = value } }
+    func setDim(_ value: Bool) {
+        queue.async { self.dim = value }
+        dimmed = value
+        updateLock()
+    }
+
+    private func updateLock() {
+        unlocks += 1
+        if !settings.touchLock { locked = false }
+        else if dimmed {
+            // A key that a finger already holds stays down until the finger lifts.
+            if !finger { locked = true }
+        } else if locked {
+            // The touch that lit the screen must not press anything either.
+            let mine = unlocks
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if self.unlocks == mine { self.locked = false } }
+        }
+    }
+
+    /// A touch that does nothing still knocks the watch like a pinch.
+    func knock() { deafen() }
 
     /// Input counts only on the main screen, not while a setting or the second page is being changed.
     func setMainScreen(_ value: Bool) {
@@ -163,6 +186,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
     private func settingsChanged(from old: Settings) {
         settings.save()
         if settings.gyro != old.gyro { gyroPaused = false }
+        if settings.touchLock != old.touchLock { updateLock() }
         configure()
     }
 
@@ -197,6 +221,7 @@ final class Controller: NSObject, ObservableObject, WKExtendedRuntimeSessionDele
         finger = down
         touchedAt = ProcessInfo.processInfo.systemUptime
         deafen()
+        if !down, dimmed { updateLock() }
     }
 
     /// A finger that holds a key down does not turn the page.

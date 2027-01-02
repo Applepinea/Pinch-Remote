@@ -10,12 +10,13 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "ok  " : "FAIL", name); if !
 var old = try JSONSerialization.jsonObject(with: Settings().data) as! [String: Any]
 old["touchKeys"] = nil
 old["crownStep"] = nil
+old["touchLock"] = nil
 old["singleStep"] = 3
 old["singleKey"] = 0x20
 old["edited"] = 5.5
 let kept = Settings(data: try JSONSerialization.data(withJSONObject: old))
 check(kept?.singleStep == 3 && kept?.singleKey == 0x20 && kept?.edited == 5.5, "settings of an older version survive")
-check(kept?.touchKeys == [] && kept?.crownStep == 0, "and get the defaults for what is new")
+check(kept?.touchKeys == [] && kept?.crownStep == 0 && kept?.touchLock == true, "and get the defaults for what is new")
 old["later"] = "x"
 check(Settings(data: try JSONSerialization.data(withJSONObject: old))?.singleStep == 3, "unknown settings are ignored")
 check(Settings(data: Data("no".utf8)) == nil, "rubbish is refused")

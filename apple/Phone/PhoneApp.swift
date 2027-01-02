@@ -109,6 +109,11 @@ struct ConfigView: View {
                 }
                 Section { choices("震动", $model.settings.haptic) }
                 Section {
+                    Toggle("熄屏防误触", isOn: $model.settings.touchLock)
+                } footer: {
+                    Text("手表熄屏时，第一下只点亮屏幕，不按键。捏合、表冠和转手腕照常。")
+                }
+                Section {
                     Picker("图标", selection: $icon) { ForEach(AppIcon.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 } footer: {
                     Text("自动：跟随主屏幕的图标外观。")
