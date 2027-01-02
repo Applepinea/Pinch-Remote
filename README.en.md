@@ -9,7 +9,7 @@
 
 # Pinch Remote
 
-Control a Windows PC with one hand, from an Apple Watch
+Control a computer with one hand, from an Apple Watch. For Windows, with Linux and macOS in beta
 
 [Download](https://github.com/Applepinea/Pinch-Remote/releases/latest) · [Install](#install)
 
@@ -77,16 +77,48 @@ The phone is only for installing and for settings. Change them here if the watch
 
 - Apple Watch with watchOS 11 or later
 - iPhone with iOS 18 or later
-- A PC with Bluetooth and Windows 10 version 2004 or later
-- [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) to show the PC window. Windows 11 includes it
-- To use it as a controller, the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases). It is no longer maintained, and you can skip it if you only need keyboard and mouse
+- A computer with Bluetooth and one of these systems:
+  - Windows 10 version 2004 or later
+  - Linux with BlueZ (beta)
+  - macOS 14 or later (beta)
+- On Windows, [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) to show the PC window. Windows 11 includes it
+- To use it as a controller on Windows, the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases). It is no longer maintained, and you can skip it if you only need keyboard and mouse. Linux needs no driver; on macOS it cannot act as a controller
 
 ## Install
 
-**PC**
+**Windows**
 
 1. Download `PinchRemote.exe` from the [releases page](https://github.com/Applepinea/Pinch-Remote/releases/latest), put it in a folder you won't delete, and open it. It is not signed, so Windows may warn you.
 2. It stays in the tray at the bottom right. To start it with Windows, turn on 开机自动启动 in the window's settings (设置).
+
+**Linux (beta)**
+
+Connecting and pressing keys were tested with a simulated watch only, not with a real one yet. Please report problems in [Issues](https://github.com/Applepinea/Pinch-Remote/issues).
+
+1. Download `PinchRemote-linux-x64.tar.gz` from the [releases page](https://github.com/Applepinea/Pinch-Remote/releases/latest), or the `arm64` one for an ARM computer, and unpack it.
+2. Open a terminal in that folder and run this once, which allows it to act as a keyboard and mouse. To undo it, replace `setup` with `unsetup`.
+
+   ```bash
+   sudo ./PinchRemote setup
+   ```
+
+3. Start it. Its window opens in the browser.
+
+   ```bash
+   ./PinchRemote
+   ```
+
+It stays in the tray. If your desktop has no tray, run it again to open the window. Keys are sent by their position on a US keyboard, so letters may differ with another layout.
+
+**macOS (beta)**
+
+It was tested only on a Mac without Bluetooth, not with a real watch yet. Please report problems in [Issues](https://github.com/Applepinea/Pinch-Remote/issues).
+
+1. Download `PinchRemote-mac.zip` from the [releases page](https://github.com/Applepinea/Pinch-Remote/releases/latest), unpack it and drag Pinch Remote into Applications.
+2. It is not signed, so macOS blocks it the first time. Click Open Anyway in System Settings → Privacy & Security.
+3. Allow Bluetooth when asked, then turn on Pinch Remote in System Settings → Privacy & Security → Accessibility so that it can press keys. You may have to allow it again after an update.
+
+It stays in the menu bar. Key combinations become their Mac versions, so Ctrl+C is sent as Command+C.
 
 **Watch and iPhone**
 
@@ -115,7 +147,9 @@ Open the program on the PC, then Pinch Remote on the watch. They pair by themsel
 
 ## Building it yourself
 
-- PC: install .NET 10 and run `dotnet build windows/PinchRemote`. Tests: `dotnet test windows/PinchRemote.Tests`.
+- Windows: install .NET 10 and run `dotnet build windows/PinchRemote`. Tests: `dotnet test windows/PinchRemote.Tests`.
+- Linux: install .NET 10 and run `dotnet build desktop/Linux`.
+- macOS: install .NET 10 and Xcode, run `dotnet workload install macos`, then `dotnet build desktop/Mac`.
 - Watch and iPhone: GitHub Actions builds an unsigned `.ipa`, so you don't need a Mac.
 - The wire format is in [docs/PROTOCOL.md](docs/PROTOCOL.md) and the tests on a real watch are in [docs/PROBE_RESULTS.md](docs/PROBE_RESULTS.md), both in Chinese.
 
