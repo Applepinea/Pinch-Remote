@@ -140,11 +140,19 @@ enum TouchLayout {
 
     static func frames(_ count: Int, in size: CGSize, gap: CGFloat) -> [CGRect] {
         let rows = rows(count)
-        func share(_ length: CGFloat, _ n: Int) -> CGFloat { max(0, (length - gap * CGFloat(n - 1)) / CGFloat(n)) }
+        let gaps = gap * CGFloat(rows.count - 1)
+        let h: CGFloat = max(0, size.height - gaps) / CGFloat(max(1, rows.count))
         var frames: [CGRect] = []
-        for (r, row) in rows.enumerated() {
-            let w = share(size.width, row.count), h = share(size.height, rows.count)
-            for c in row.indices { frames.append(CGRect(x: CGFloat(c) * (w + gap), y: CGFloat(r) * (h + gap), width: w, height: h)) }
+        var y: CGFloat = 0
+        for row in rows {
+            let between = gap * CGFloat(row.count - 1)
+            let w: CGFloat = max(0, size.width - between) / CGFloat(row.count)
+            var x: CGFloat = 0
+            for _ in row {
+                frames.append(CGRect(x: x, y: y, width: w, height: h))
+                x += w + gap
+            }
+            y += h + gap
         }
         return frames
     }

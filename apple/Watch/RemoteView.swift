@@ -230,35 +230,13 @@ private struct EditPage: View {
         GeometryReader { g in
             let frames = TouchLayout.frames(count, in: g.size, gap: 7)
             ForEach(order, id: \.self) { key in
-                let r = frames[order.firstIndex(of: key) ?? 0], up = held?.key == key
-                let c = up ? held!.centre : CGPoint(x: r.midX, y: r.midY)
-                TouchName(code: keys[key], count: count)
-                    .foregroundStyle(up ? Palette.night : Palette.paper)
-                    .frame(width: r.width, height: r.height)
-                    .background(RoundedRectangle(cornerRadius: touchRadius(r), style: .continuous).fill(up ? Palette.lavender : Palette.slate))
-                    .contentShape(Rectangle())
-                    .onTapGesture { pick(key) }
+                let r = frames[order.firstIndex(of: key) ?? 0]
+                tile(key, code: keys[key], count: count, in: r)
                     .gesture(move(key, frames, order))
-                    .accessibilityElement()
-                    .accessibilityLabel(Keys.spoken(keys[key]))
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { pick(key) }
-                    .accessibilityAction(named: "删除") { remove(key) }
-                    .position(c)
-                    .zIndex(up ? 1 : 0)
+                    .position(centre(key, r))
+                    .zIndex(held?.key == key ? 1 : 0)
                 if held == nil {
-                    // Larger than it looks.
-                    Button { remove(key) } label: {
-                        Image(systemName: "minus").font(.system(size: 10, weight: .heavy)).foregroundStyle(Palette.night)
-                            .frame(width: 20, height: 20)
-                            .background(Circle().fill(Palette.shell))
-                            .frame(width: 36, height: 36)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHidden(true)
-                    .position(x: r.minX + 9, y: r.minY + 9)
-                    .zIndex(2)
+                    minus(key).position(x: r.minX + 9, y: r.minY + 9).zIndex(2)
                 }
             }
             if count > keys.count, let r = frames.last {
@@ -272,6 +250,39 @@ private struct EditPage: View {
         // The system can take the finger away without an end.
         .onChange(of: dragging) { _, on in if !on { DispatchQueue.main.async { drop() } } }
         .onDisappear { drop() }
+    }
+
+    private func centre(_ key: Int, _ r: CGRect) -> CGPoint {
+        if let held, held.key == key { return held.centre }
+        return CGPoint(x: r.midX, y: r.midY)
+    }
+
+    private func tile(_ key: Int, code: UInt16, count: Int, in r: CGRect) -> some View {
+        let up = held?.key == key
+        return TouchName(code: code, count: count)
+            .foregroundStyle(up ? Palette.night : Palette.paper)
+            .frame(width: r.width, height: r.height)
+            .background(RoundedRectangle(cornerRadius: touchRadius(r), style: .continuous).fill(up ? Palette.lavender : Palette.slate))
+            .contentShape(Rectangle())
+            .onTapGesture { pick(key) }
+            .accessibilityElement()
+            .accessibilityLabel(Keys.spoken(code))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { pick(key) }
+            .accessibilityAction(named: "删除") { remove(key) }
+    }
+
+    /// Larger than it looks.
+    private func minus(_ key: Int) -> some View {
+        Button { remove(key) } label: {
+            Image(systemName: "minus").font(.system(size: 10, weight: .heavy)).foregroundStyle(Palette.night)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Palette.shell))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHidden(true)
     }
 
     private func move(_ key: Int, _ frames: [CGRect], _ now: [Int]) -> some Gesture {
