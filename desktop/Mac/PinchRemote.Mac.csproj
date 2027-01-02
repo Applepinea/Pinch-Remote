@@ -13,6 +13,8 @@
     <ValidateXcodeVersion>false</ValidateXcodeVersion>
     <!-- Trimming would break the web server and JSON. -->
     <LinkMode>None</LinkMode>
+    <!-- The static one insists on the very newest Xcode. -->
+    <Registrar>dynamic</Registrar>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <EnableAotAnalyzer>false</EnableAotAnalyzer>
     <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>

@@ -18,7 +18,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet workload install macos
-      - run: xcodebuild -version; dotnet build desktop/Mac -c Release
+      - run: ls -d /Applications/Xcode*; xcodebuild -version; dotnet build desktop/Mac -c Release
       - name: Package
         run: |
           set -euo pipefail
