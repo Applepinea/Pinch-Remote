@@ -108,7 +108,7 @@ sealed class PageWindow : NSObject, INSWindowDelegate
     {
         if (!window.IsVisible) view.LoadRequest(new NSUrlRequest(new NSUrl(url)));
         window.MakeKeyAndOrderFront(null);
-        NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
+        NSApplication.SharedApplication.Activate();
     }
 
     /// Leaving the page also ends a calibration or recording.

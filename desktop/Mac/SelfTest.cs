@@ -88,6 +88,6 @@ sealed class SelfTest(string report) : NSApplicationDelegate
         lines.Add($"     bluetooth: {host.State}");
         var picture = await window.View.TakeSnapshotAsync(new WKSnapshotConfiguration());
         using var bits = new NSBitmapImageRep(picture!.AsTiff()!);
-        bits.RepresentationUsingTypeProperties(NSBitmapImageFileType.Png)!.Save(report + ".png", true);
+        bits.RepresentationUsingTypeProperties(NSBitmapImageFileType.Png)!.Save(NSUrl.FromFilename(report + ".png"), true);
     }
 }
