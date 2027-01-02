@@ -76,7 +76,7 @@ jobs:
           test "$(readlink "/Volumes/Pinch Remote/Applications")" = /Applications
           ditto "/Volumes/Pinch Remote/Pinch Remote.app" "/Applications/Pinch Remote.app"
           codesign --verify --deep --strict "/Applications/Pinch Remote.app"
-          open "/Volumes/Pinch Remote"; sleep 6
+          open "/Volumes/Pinch Remote"; sleep 25
           screencapture -x "$RUNNER_TEMP/selftest.txt.dmg.png" || true
           hdiutil detach -force "/Volumes/Pinch Remote"
       - name: Self-test
