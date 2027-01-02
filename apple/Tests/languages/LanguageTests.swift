@@ -9,8 +9,18 @@ final class LanguageTests: XCTestCase {
     private let simplified = CharacterSet(charactersIn: "设键转电关连动灵显标图缩轮摇类开择还脑两应")
     private let han = CharacterSet(charactersIn: "\u{3000}"..."\u{9FFF}")
 
-    private func texts(_ e: XCUIElementSnapshot) -> [(String, CGRect)] {
-        (e.label.isEmpty ? [] : [(e.label, e.frame)]) + e.children.flatMap(texts)
+    private func texts(_ e: XCUIElementSnapshot) -> [(String, CGRect, Bool)] {
+        (e.label.isEmpty ? [] : [(e.label, e.frame, e.elementType == .staticText)]) + e.children.flatMap(texts)
+    }
+
+    /// Along the edge, where no slider takes the finger.
+    private func scroll() {
+        #if os(watchOS)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.25)))
+        #else
+        app.swipeUp()
+        #endif
     }
 
     /// Looks at the screen as it is now and keeps a picture.
@@ -21,10 +31,12 @@ final class LanguageTests: XCTestCase {
         add(picture)
         let all = try texts(app.snapshot()), screen = app.windows.firstMatch.frame
         print("SCREEN \(language) \(page) \(Int(screen.width)) wide:", all.map { "\($0.0) [\(Int($0.1.minX))–\(Int($0.1.maxX))]" }.joined(separator: " | "))
-        for (text, frame) in all {
+        for (text, frame, written) in all {
             let foreign = language == "en" ? han : simplified
             XCTAssertNil(text.rangeOfCharacter(from: foreign), "\(language) \(page): still Chinese: \(text)")
-            XCTAssert(frame.isEmpty || frame.minX >= screen.minX - 1 && frame.maxX <= screen.maxX + 1, "\(language) \(page): off the screen: \(text)")
+            // The watch's other page waits right beside the screen.
+            guard written, frame.intersects(screen) else { continue }
+            XCTAssert(frame.minX >= screen.minX - 1 && frame.maxX <= screen.maxX + 1, "\(language) \(page): off the screen: \(text)")
         }
         if let expect { XCTAssert(all.contains { $0.0.contains(expect) }, "\(language) \(page): no \(expect)") }
     }
@@ -47,7 +59,7 @@ final class LanguageTests: XCTestCase {
                 try look(language, page, expect: page == "crown" ? crown : nil)
                 // A list only has what is on the screen.
                 if ["settings", "sensitivity", "gyro"].contains(page) {
-                    for _ in 0..<2 { app.swipeUp() }
+                    for _ in 0..<2 { scroll() }
                     try look(language, "\(page)-end")
                 }
             }
