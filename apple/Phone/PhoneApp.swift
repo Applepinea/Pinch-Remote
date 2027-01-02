@@ -198,7 +198,7 @@ struct ConfigView: View {
     private func link(_ logo: String, _ width: CGFloat, _ address: String) -> some View {
         Link(destination: About.url(address)) {
             HStack(spacing: 12) {
-                Image(logo).resizable().scaledToFit().frame(width: width).frame(width: 42)
+                Image(logo).resizable().scaledToFit().frame(width: width).frame(width: 42, alignment: .leading)
                 Text(address).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(Look.ink)
