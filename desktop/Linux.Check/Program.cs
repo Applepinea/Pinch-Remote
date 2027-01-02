@@ -1,5 +1,5 @@
 // Runs the real program against a pretend watch and reads what the kernel received.
-// Needs root, two Bluetooth adapters (`btvirt -l2` makes them) and BlueZ: check <path to PinchRemote> [input|all]
+// Needs root, two Bluetooth adapters (`btvirt -l2` makes them) and BlueZ: check <path to PinchRemote>
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Security.Cryptography;
