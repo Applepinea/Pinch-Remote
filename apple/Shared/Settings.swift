@@ -36,7 +36,7 @@ struct Settings: Codable, Equatable {
     var gesture = PinchDetector.Gesture.both
     /// Chosen by use: letting go of a quick pinch looks much like a light second one, so doubles
     /// have to be firm, while singles may be light.
-    var singleStep = 3
+    var singleStep = 1
     var doubleStep = -3
     /// Use the watchOS double tap while the screen is lit. It does not work while dimmed,
     /// so our own recogniser always covers that.
