@@ -140,7 +140,13 @@ Task Write(string path, byte[] d, bool answer = true)
     return bus.CallMethodAsync(w.CreateMessage());
 }
 
-Check("says that Bluetooth is off", await Until(async () => (await Event("")).Contains("蓝牙已关闭") || (await Event("")).Contains(@"\u84DD\u7259\u5DF2\u5173\u95ED")));
+// Some systems switch Bluetooth on by themselves.
+if (!(await Objects()).Any(o => o.Value.TryGetValue("org.bluez.Adapter1", out var a) && a["Powered"].GetBool()))
+    Check("says that Bluetooth is off", await Until(async () =>
+    {
+        await Task.Delay(300);
+        return System.Text.Json.JsonDocument.Parse(await Event("")).RootElement.GetProperty("radio").GetString()!.Contains("蓝牙已关闭");
+    }));
 foreach (var a in (await Objects()).Where(o => o.Value.ContainsKey("org.bluez.Adapter1")).Select(o => o.Key))
 {
     MessageBuffer On()
