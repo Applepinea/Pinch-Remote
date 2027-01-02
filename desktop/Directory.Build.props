@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.9.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Never built for Windows, which has its own app. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The parts that are the same on every computer live with the Windows app. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../windows/PinchRemote/Web.cs;$(MSBuildThisFileDirectory)../windows/PinchRemote/Panel.cs;$(MSBuildThisFileDirectory)../windows/PinchRemote/Log.cs;$(MSBuildThisFileDirectory)../windows/PinchRemote/Activity.cs;$(MSBuildThisFileDirectory)../windows/PinchRemote/Recorder.cs;$(MSBuildThisFileDirectory)../windows/PinchRemote/Pointing.cs" LinkBase="Shared" />
+    <Compile Include="$(MSBuildThisFileDirectory)Common/*.cs" LinkBase="Common" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../windows/PinchRemote/index.html" LogicalName="index.html" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../windows/PinchRemote.Core/PinchRemote.Core.csproj" />
+  </ItemGroup>
+</Project>

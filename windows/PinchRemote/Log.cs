@@ -4,7 +4,7 @@ namespace PinchRemote;
 public static class Log
 {
     public static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinchRemote");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "PinchRemote");
     static readonly string file = Path.Combine(Folder, "log.txt");
     static readonly Lock gate = new();
     static readonly Queue<string> recent = [];

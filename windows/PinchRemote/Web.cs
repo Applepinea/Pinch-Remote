@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -12,16 +14,34 @@ namespace PinchRemote;
 
 /// Two small HTTP servers. The status page is read-only and answers only this PC. The Wi-Fi
 /// fallback carries the same sealed bytes as Bluetooth and runs only when switched on.
-sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
+/// With a `panel`, whoever opens the page through `Invite` also gets the controls.
+sealed class Web(Func<LinkServer> server, Func<string> state, Func<Panel>? panel = null) : IDisposable
 {
     public const int PagePort = 47810, WifiPort = 47811;
     const int SilentMs = 5000;
 
     readonly ConcurrentDictionary<string, long> clients = [];
     readonly CancellationTokenSource stop = new();
+    readonly string key = Secret();
+    readonly ConcurrentDictionary<string, long> invites = [];
+    int panels;
     WebApplication? page, wifi;
     byte[] address = new byte[6];
     long addressAt = -100_000;
+
+    static string Secret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    bool Holds(string? given) => panel is not null && given is not null
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(key));
+
+    /// An address that opens the page with its controls, once. Other users of this computer may
+    /// see the address in the list of running programs, so it is worth nothing afterwards.
+    public string Invite()
+    {
+        foreach (var (old, until) in invites) if (Environment.TickCount64 > until) invites.TryRemove(old, out _);
+        var code = Secret();
+        invites[code] = Environment.TickCount64 + 60_000;
+        return $"http://localhost:{PagePort}/open/{code}";
+    }
 
     static WebApplication Make(IPAddress at, int port)
     {
@@ -46,8 +66,27 @@ sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
             // Another website must not be able to read this one through a renamed host.
             app.Use((c, next) => c.Request.Host.Host is "localhost" or "127.0.0.1" ? next(c) : Refuse(c));
             app.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
-            app.MapGet("/events", async (HttpContext c) =>
+            if (panel is not null)
             {
+                app.MapGet("/open/{code}", (string code, HttpContext c) =>
+                {
+                    c.Response.Headers.CacheControl = "no-store";
+                    return invites.TryRemove(code, out var until) && Environment.TickCount64 <= until
+                        ? Results.Content(html.Replace("/*key*/", $"sessionStorage.setItem('panel','{key}');history.replaceState(0,'','/');"), "text/html; charset=utf-8")
+                        : Results.Redirect("/");
+                });
+                app.MapPost("/do", async (HttpContext c) =>
+                {
+                    if (!Holds(c.Request.Headers["X-Key"])) return Results.StatusCode(403);
+                    using var body = new StreamReader(c.Request.Body);
+                    panel().Do(await body.ReadToEndAsync());
+                    return Results.NoContent();
+                });
+            }
+            app.MapGet("/events", async (string? key, HttpContext c) =>
+            {
+                var full = Holds(key);
+                if (full) Interlocked.Increment(ref panels);
                 c.Response.ContentType = "text/event-stream";
                 using var end = CancellationTokenSource.CreateLinkedTokenSource(c.RequestAborted, stop.Token);
                 var sent = "";
@@ -55,12 +94,13 @@ sealed class Web(Func<LinkServer> server, Func<string> state) : IDisposable
                 {
                     while (true)
                     {
-                        var now = state();
+                        var now = full ? panel!().State() : state();
                         if (now != sent) { await c.Response.WriteAsync($"data: {sent = now}\n\n", end.Token); await c.Response.Body.FlushAsync(end.Token); }
                         await Task.Delay(30, end.Token);
                     }
                 }
                 catch (OperationCanceledException) { }
+                finally { if (full && Interlocked.Decrement(ref panels) == 0) panel!().Leave(); }
             });
             Task.Run(() => app.StartAsync()).GetAwaiter().GetResult();
             page = app;

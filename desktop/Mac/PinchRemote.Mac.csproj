@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    <AssemblyName>PinchRemote</AssemblyName>
+    <RootNamespace>PinchRemote</RootNamespace>
+    <ApplicationId>app.pinchremote.mac</ApplicationId>
+    <ApplicationTitle>Pinch Remote</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(Version)</ApplicationVersion>
+    <RuntimeIdentifiers>osx-arm64;osx-x64</RuntimeIdentifiers>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <!-- Trimming would break the web server and JSON. -->
+    <LinkMode>None</LinkMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../windows/PinchRemote/Guard.cs" LinkBase="Shared" />
+    <BundleResource Include="AppIcon.icns" />
+  </ItemGroup>
+</Project>

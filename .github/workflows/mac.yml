@@ -1,0 +1,50 @@
+name: Mac app
+on:
+  push:
+    paths: ["desktop/Mac/**", "desktop/Common/**", "desktop/Directory.Build.props", "windows/PinchRemote/**", "windows/PinchRemote.Core/**", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet workload install macos
+      - run: xcodebuild -version; dotnet build desktop/Mac -c Release
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          app=$(find desktop/Mac/bin/Release/net10.0-macos -maxdepth 1 -name '*.app')
+          ditto "$app" "out/Pinch Remote.app"
+          codesign --force --deep --sign - "out/Pinch Remote.app"
+          codesign --verify --deep --strict "out/Pinch Remote.app"
+          lipo -info "out/Pinch Remote.app/Contents/MacOS/PinchRemote"
+          plutil -p "out/Pinch Remote.app/Contents/Info.plist"
+          cd out && ditto -c -k --keepParent "Pinch Remote.app" PinchRemote-mac.zip && ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinchRemote-mac
+          path: out/PinchRemote-mac.zip
+          if-no-files-found: error
+      - name: Self-test
+        timeout-minutes: 3
+        run: |
+          "out/Pinch Remote.app/Contents/MacOS/PinchRemote" selftest "$RUNNER_TEMP/selftest.txt"; code=$?
+          cat "$RUNNER_TEMP/selftest.txt"
+          cat ~/Library/Application\ Support/PinchRemote/log.txt || true
+          exit $code
+        shell: bash --noprofile --norc {0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-selftest
+          path: ${{ runner.temp }}/selftest.txt*

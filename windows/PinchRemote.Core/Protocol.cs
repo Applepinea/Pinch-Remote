@@ -139,7 +139,8 @@ public static class KeyCodes
 
     static readonly string[] Mouse = ["左键", "右键", "中键", "侧键 1", "侧键 2", "滚轮上", "滚轮下"];
     static readonly string[] Pad = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "LS", "RS", "十字键上", "十字键下", "十字键左", "十字键右"];
-    static readonly Dictionary<ushort, string> Named = new()
+    /// Names can be replaced before anything starts, for a computer that calls keys differently.
+    public static readonly Dictionary<ushort, string> Named = new()
     {
         [0x08] = "Backspace", [0x09] = "Tab", [0x0D] = "Enter", [0x10] = "Shift", [0x11] = "Ctrl", [0x12] = "Alt", [0x1B] = "Esc",
         [0x20] = "Space", [0x21] = "PageUp", [0x22] = "PageDown", [0x23] = "End", [0x24] = "Home", [0x25] = "←", [0x26] = "↑",

@@ -2,7 +2,7 @@ using PinchRemote;
 
 switch (args)
 {
-    case ["guard"]: Guard.Run(); return 0;
+    case ["guard"]: Guard.Run(k => WindowsInput.Set(k, false)); return 0;
     case ["selftest", var report]: return SelfTest.Run(report);
 }
 

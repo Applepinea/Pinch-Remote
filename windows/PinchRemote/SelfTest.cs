@@ -27,7 +27,7 @@ static class SelfTest
         {
             ApplicationConfiguration.Initialize();
             var server = new LinkServer(engine, new None(), Ticker.Now);
-            var form = new MainForm(new(server, engine, new DeviceStore(), new Activity(server, engine, () => "自检"),
+            var form = new MainForm(new Panel(server, engine, new DeviceStore(), new Activity(server, engine, () => "自检"),
                 new Pointing(engine, server), new Recorder(server), () => { }, () => { }, () => false, _ => { }));
             form.Shown += async (_, _) =>
             {
